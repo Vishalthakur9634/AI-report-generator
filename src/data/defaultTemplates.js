@@ -8,7 +8,7 @@ export const defaultTemplates = [
     <div style="display: flex; justify-content: space-between; align-items: center;">
       <div style="display: flex; align-items: center; gap: 20px;">
         <div style="width: 75px; height: 75px; border: 3px solid #b91c1c; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #b91c1c; font-weight: 900; font-size: 28px; position: relative;">
-          <span style="border: 2px solid #b91c1c; border-radius: 50%; width: 55px; height: 55px; display: flex; align-items: center; justify-content: center;">JP</span>
+          <span style="border: 2px solid #b91c1c; border-radius: 50%; width: 55px; height: 55px; display: flex; align-items: center; justify-content: center;">VD</span>
         </div>
         <div>
           <h1 style="margin: 0; font-size: 34px; font-weight: 800; color: #1e3a8a; letter-spacing: 1.5px; text-transform: uppercase;">{{centerName}}</h1>

@@ -74,12 +74,22 @@ function loadSettings() {
   }
 }
 
+const LEGACY_PATTERN = /jsr|goverdhan|mathura|nikhil|nidhi|deepak|75794|jpdiagnostics|jp diagnostics/i;
+
 function loadCenters() {
   try {
+    localStorage.removeItem('medra_centers_v1');
+    localStorage.removeItem('medra_settings_v1');
     const raw = localStorage.getItem(CENTERS_KEY);
     if (!raw) return DEFAULT_CENTERS;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CENTERS;
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_CENTERS;
+    const cleaned = parsed.filter((c) => !LEGACY_PATTERN.test(JSON.stringify(c)));
+    if (cleaned.length === 0) {
+      localStorage.setItem(CENTERS_KEY, JSON.stringify(DEFAULT_CENTERS));
+      return DEFAULT_CENTERS;
+    }
+    return cleaned;
   } catch {
     return DEFAULT_CENTERS;
   }
