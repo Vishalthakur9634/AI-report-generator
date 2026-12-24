@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatTagLabel } from '../data/clinicalPresets';
-import { DEFAULT_CENTERS } from './AppContext';
+import { DEFAULT_CENTERS } from '../data/defaultCenters';
 
 const KNOWN_KEYS = new Set([
   'patient_id', 'patient_name', 'age', 'sex', 'ref_by', 'reg_date', 'report_date', 'date',

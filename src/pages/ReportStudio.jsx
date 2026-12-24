@@ -93,6 +93,7 @@ const ReportStudio = () => {
   const listeningRef = useRef(false);
   const endRef = useRef(null);
   const docAreaRef = useRef(null);
+  const handledDraftTsRef = useRef(null);
 
   const zoom = manualZoom ?? fitZoom;
 
@@ -263,9 +264,11 @@ const ReportStudio = () => {
     [selectedTemplate, stopDictation, refreshReports, addToast]
   );
 
-  // Consume pendingDraft from Home or "+ New report" button
+  // Consume pendingDraft from Home or "+ New report" button (guarded against StrictMode double-fire)
   useEffect(() => {
     if (!pendingDraft) return;
+    if (pendingDraft.ts && handledDraftTsRef.current === pendingDraft.ts) return;
+    handledDraftTsRef.current = pendingDraft.ts || Date.now();
     const draft = pendingDraft;
     setPendingDraft(null);
     if (draft.reset) {
