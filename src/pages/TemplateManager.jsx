@@ -1,257 +1,437 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { Upload, FileText, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
+import React, { useState, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Search, FileText, Trash2, Eye, Upload, X, Loader2, Check } from 'lucide-react';
 import { API_URL } from '../services/api';
+import { useApp } from '../components/AppContext';
+import { useToast } from '../components/ToastContext';
+import ReportDocumentPreview from '../components/ReportDocumentPreview';
 
+const TABS = ['All templates', 'USG', 'X-RAY', 'CT/MRI', 'DOPPLER'];
+
+const PREVIEW_DATA = {
+  patient_id: 'UHID-102594',
+  patient_name: 'Sample Patient Name',
+  age: '36 Yrs',
+  sex: 'Male',
+  ref_by: 'DR. REFERRING CLINICIAN',
+  reg_date: '24/12/2026 09:15:00',
+  report_date: '24/12/2026 09:30:00',
+  liver_finding: 'is normal in size, shape, and echotexture. No focal lesion seen.',
+  gallbladder_finding: 'is well distended with normal wall thickness. No calculus seen.',
+  pancreas_finding: 'is normal in size and echotexture.',
+  spleen_finding: 'is normal in size and echotexture.',
+  kidneys_finding: 'are normal in size, position, and corticomedullary differentiation.',
+  urinary_bladder_finding: 'is adequately distended with normal wall thickness.',
+  prostate_finding: 'Normal in size and echotexture with intact capsule.',
+  additional_finding: 'No free fluid seen in the peritoneal cavity.',
+  impression: [
+    'Sample letterhead layout with placeholder clinical data.',
+    'All AI-mapped findings appear automatically inside these exact fields.',
+  ],
+};
 
 const TemplateManager = () => {
-  const [templates, setTemplates] = useState([]);
+  const navigate = useNavigate();
+  const { health, templates, templatesLoading, refreshTemplates, setPendingDraft, activeCenter } = useApp();
+  const { addToast } = useToast();
+
+  const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('All templates');
+  const [previewTpl, setPreviewTpl] = useState(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const [file, setFile] = useState(null);
   const [name, setName] = useState('');
   const [modality, setModality] = useState('USG');
+  const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [message, setMessage] = useState('');
-  
+  const inputRef = useRef(null);
 
-  useEffect(() => {
-    fetchTemplates();
-  }, []);
+  const isStateless = health.mode !== 'mongodb';
 
-  const fetchTemplates = async () => {
-    try {
-      const response = await fetch(`${API_URL}/templates/`);
-      if (response.ok) {
-        const data = await response.json();
-        setTemplates(data);
-      }
-    } catch (error) {
-      console.error('Failed to fetch templates:', error);
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return templates.filter((t) => {
+      const tabMatch = activeTab === 'All templates' || (t.modality || '').toUpperCase() === activeTab;
+      const searchMatch =
+        !q ||
+        (t.name || '').toLowerCase().includes(q) ||
+        (t.modality || '').toLowerCase().includes(q) ||
+        (t.detected_tags || []).some((tag) => tag.toLowerCase().includes(q));
+      return tabMatch && searchMatch;
+    });
+  }, [templates, search, activeTab]);
+
+  const handleFilePick = (picked) => {
+    if (!picked) return;
+    if (!picked.name.toLowerCase().endsWith('.docx')) {
+      addToast('Only .docx files are supported.', 'error');
+      return;
+    }
+    if (picked.size > 10 * 1024 * 1024) {
+      addToast('File size must be under 10 MB.', 'error');
+      return;
+    }
+    setFile(picked);
+    if (!name.trim()) {
+      setName(picked.name.replace(/\.docx$/i, '').replace(/[_-]+/g, ' '));
     }
   };
 
   const handleUpload = async (e) => {
     e.preventDefault();
-    if (!file) return;
-
+    if (!file || !name.trim()) {
+      addToast('Provide a template name and .docx file.', 'error');
+      return;
+    }
     setIsUploading(true);
-    setMessage('');
-
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('name', name);
-    formData.append('modality', modality);
-
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('name', name.trim());
+    fd.append('modality', modality);
     try {
-      const response = await fetch(`${API_URL}/templates/upload`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        let errorMsg = 'Upload failed';
-        try {
-          const errData = JSON.parse(errorText);
-          errorMsg = errData.detail || errorText;
-        } catch (e) {
-          errorMsg = errorText;
-        }
-        throw new Error(errorMsg);
-      }
-      
-      setMessage({ type: 'success', text: 'Template uploaded successfully!' });
+      const res = await fetch(`${API_URL}/templates/upload`, { method: 'POST', body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Upload failed (HTTP ${res.status})`);
+      addToast(`Uploaded "${name.trim()}".`, 'success');
       setFile(null);
       setName('');
-      fetchTemplates();
-    } catch (error) {
-      setMessage({ type: 'error', text: `Error: ${error.message}` });
+      setUploadOpen(false);
+      refreshTemplates();
+    } catch (err) {
+      addToast(err.message, 'error', 4500);
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this template?')) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      const response = await fetch(`${API_URL}/templates/${id}`, {
-        method: 'DELETE'
-      });
-      
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.detail || 'Failed to delete template');
-      }
-
-      setMessage({ type: 'success', text: 'Template deleted successfully!' });
-      fetchTemplates();
-    } catch (error) {
-      setMessage({ type: 'error', text: error.message });
+      const res = await fetch(`${API_URL}/templates/${deleteTarget._id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || 'Delete failed.');
+      addToast(`Deleted "${deleteTarget.name}".`, 'success');
+      setDeleteTarget(null);
+      refreshTemplates();
+    } catch (err) {
+      addToast(err.message, 'error');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   return (
-    <div className="fade-in">
-      <div className="page-header">
+    <div className="animate-fade-in" style={{ padding: '40px clamp(20px, 4vw, 56px) 64px', maxWidth: 1080, width: '100%' }}>
+      {/* Header Row (Exact Nira Page 4 rhythm) */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 22 }}>
         <div>
-          <h1 className="page-title">Template Manager</h1>
-          <div className="page-subtitle">Upload and manage your center's exact `.docx` letterheads</div>
+          <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>Templates</h1>
+          <p style={{ fontSize: 14.5, color: 'var(--ink-muted)' }}>
+            Templates you add here can be used in any report.
+          </p>
         </div>
+
+        <button type="button" className="btn btn-primary" onClick={() => setUploadOpen(true)}>
+          <Plus size={16} /> Add template
+        </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '32px' }}>
-        
-        {/* Upload Form */}
-        <div className="glass-card">
-          <h3 style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Upload size={20} color="var(--primary)" /> Upload New Template
-          </h3>
+      {/* Search Bar */}
+      <div style={{ position: 'relative', marginBottom: 18 }}>
+        <Search size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+        <input
+          type="text"
+          className="input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name, modality, or tag"
+          style={{ paddingLeft: 38, height: 42 }}
+        />
+      </div>
 
-          {message && (
-            <div style={{ 
-              padding: '12px', 
-              borderRadius: '8px', 
-              background: message.type === 'success' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', 
-              color: message.type === 'success' ? 'var(--success)' : 'var(--danger)',
-              marginBottom: '20px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}>
-              {message.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              {message.text}
-            </div>
-          )}
+      {/* Underline Filter Tabs */}
+      <div className="underline-tabs" style={{ marginBottom: 6 }}>
+        {TABS.map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            className={`underline-tab ${activeTab === tab ? 'active' : ''}`}
+            onClick={() => setActiveTab(tab)}
+          >
+            {tab === 'X-RAY' ? 'X-Ray' : tab === 'DOPPLER' ? 'Doppler' : tab}
+          </button>
+        ))}
+      </div>
 
-          <form onSubmit={handleUpload}>
-            <div style={{ marginBottom: '20px' }}>
-              <label className="input-label">Template Name</label>
-              <input 
-                type="text" 
-                className="input-field" 
-                placeholder="e.g. Standard USG Abdomen" 
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div style={{ marginBottom: '20px' }}>
-              <label className="input-label">Modality</label>
-              <select 
-                className="input-field" 
-                value={modality}
-                onChange={(e) => setModality(e.target.value)}
-              >
-                <option value="USG">USG</option>
-                <option value="X-RAY">X-RAY</option>
-                <option value="CT/MRI">CT / MRI</option>
-                <option value="DOPPLER">Doppler</option>
-              </select>
-            </div>
-
-            <div style={{ marginBottom: '24px' }}>
-              <label className="input-label">Select .DOCX File</label>
-              <div style={{ 
-                border: '2px dashed var(--border-color)', 
-                padding: '32px', 
-                textAlign: 'center', 
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(0,0,0,0.2)',
-                cursor: 'pointer',
-                transition: 'var(--transition)'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--primary)'}
-              onMouseLeave={(e) => e.currentTarget.style.borderColor = 'var(--border-color)'}
-              onClick={() => document.getElementById('file-upload').click()}
-              >
-                <FileText size={32} color={file ? 'var(--success)' : 'var(--text-muted)'} style={{ marginBottom: '12px' }} />
-                <div style={{ color: file ? '#fff' : 'var(--text-muted)', fontSize: '0.9rem' }}>
-                  {file ? file.name : 'Click to select or drag and drop'}
-                </div>
-                <input 
-                  id="file-upload"
-                  type="file" 
-                  accept=".docx" 
-                  style={{ display: 'none' }}
-                  onChange={(e) => setFile(e.target.files[0])}
-                  required
-                />
-              </div>
-            </div>
-
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }} disabled={isUploading || !file}>
-              {isUploading ? 'Uploading...' : 'Upload to SaaS Cloud'}
-            </button>
-          </form>
-        </div>
-
-        {/* Template List */}
-        <div>
-          <div className="glass-panel" style={{ padding: '24px', minHeight: '400px' }}>
-            <h3 style={{ marginBottom: '24px' }}>Active Templates</h3>
-            
-            {templates.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
-                <FileText size={48} style={{ opacity: 0.2, margin: '0 auto 16px' }} />
-                <p>No templates uploaded yet. Upload your first .docx letterhead.</p>
-              </div>
+      {/* Hairline-Divided Table */}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: 620 }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--line)' }}>
+              {['Name', 'Modality', 'Tags', 'Status', ''].map((h) => (
+                <th
+                  key={h}
+                  style={{
+                    padding: '12px 8px',
+                    fontSize: 12.5,
+                    fontWeight: 500,
+                    color: 'var(--ink-muted)',
+                  }}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {templatesLoading ? (
+              <tr>
+                <td colSpan={5} style={{ padding: '20px 8px' }}>
+                  <div className="paper-skeleton" style={{ height: 16, width: '60%' }} />
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
+              <tr>
+                <td colSpan={5} style={{ padding: '32px 8px', textAlign: 'center', fontSize: 14, color: 'var(--ink-muted)' }}>
+                  No matching templates found.
+                </td>
+              </tr>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {templates.map(t => (
-                  <div key={t._id} style={{ 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    alignItems: 'center', 
-                    padding: '16px', 
-                    background: 'rgba(255,255,255,0.02)', 
-                    border: '1px solid var(--glass-border)',
-                    borderRadius: 'var(--radius-md)',
-                    transition: 'var(--transition)'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                      <div style={{ padding: '10px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '10px', color: 'var(--primary)' }}>
-                        <FileText size={20} />
-                      </div>
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '1.05rem' }}>{t.name}</div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', gap: '12px', marginTop: '4px' }}>
-                          <span style={{ background: 'rgba(255,255,255,0.05)', padding: '2px 8px', borderRadius: '4px' }}>{t.modality}</span>
-                          <span>{t.detected_tags?.length || 0} Auto-Tags Detected</span>
-                        </div>
-                      </div>
+              filtered.map((tpl) => (
+                <tr
+                  key={tpl._id}
+                  style={{ borderBottom: '1px solid var(--line)', transition: 'background 0.14s ease', cursor: 'pointer' }}
+                  onClick={() => setPreviewTpl(tpl)}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'var(--mist)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'transparent';
+                  }}
+                >
+                  <td style={{ padding: '14px 8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <FileText size={16} color="var(--ink-muted)" strokeWidth={1.7} />
+                      <span style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--ink)' }}>{tpl.name}</span>
                     </div>
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                      <button className="btn btn-outline" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
-                        Preview Layout
-                      </button>
-                      <button 
-                        className="btn" 
-                        onClick={() => handleDelete(t._id)}
-                        style={{ 
-                          padding: '8px', 
-                          background: 'rgba(239, 68, 68, 0.1)', 
-                          border: '1px solid rgba(239, 68, 68, 0.2)', 
-                          color: 'var(--danger)',
-                          borderRadius: '8px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          cursor: 'pointer',
-                          transition: 'var(--transition)'
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.2)'}
-                        onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
+                  </td>
+                  <td style={{ padding: '14px 8px', fontSize: 14, color: 'var(--ink-secondary)' }}>
+                    {tpl.modality}
+                  </td>
+                  <td style={{ padding: '14px 8px', fontSize: 14, color: 'var(--ink-secondary)' }}>
+                    {tpl.detected_tags?.length || 0} fields
+                  </td>
+                  <td style={{ padding: '14px 8px' }}>
+                    <span className="status-badge ready">Ready</span>
+                  </td>
+                  <td style={{ padding: '14px 8px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setPreviewTpl(tpl)}
                       >
-                        <Trash2 size={16} />
+                        <Eye size={13} /> Preview
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => {
+                          setPendingDraft({ templateId: tpl._id, ts: Date.now() });
+                          navigate('/reports');
+                        }}
+                      >
+                        Use
+                      </button>
+                      {!(tpl.is_default && isStateless) && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ width: 30, height: 30, color: 'var(--brick)' }}
+                          onClick={() => setDeleteTarget(tpl)}
+                          title="Delete template"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
                     </div>
-                  </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mode Notice Callout (Matches Nira Page 4 bordered banner) */}
+      {isStateless && (
+        <div className="callout-info" style={{ marginTop: 22 }}>
+          <strong style={{ color: 'var(--ink)' }}>Local workspace mode.</strong> The default{' '}
+          <strong>Veridian Diagnostics USG Template</strong> is loaded from disk and ready to use. To upload and store additional custom templates, connect the MongoDB backend (<span className="mono" style={{ fontSize: 12.5 }}>backend-node</span>).
+        </div>
+      )}
+
+      {/* Preview Layout Modal */}
+      {previewTpl && (
+        <div className="modal-overlay" onClick={() => setPreviewTpl(null)}>
+          <div className="modal-card" style={{ maxWidth: 860, overflow: 'hidden', padding: 0 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 20px', borderBottom: '1px solid var(--line)', background: 'var(--white)' }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>{previewTpl.name}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  {previewTpl.modality} · {previewTpl.detected_tags?.length || 0} auto-detected tags
+                </div>
+              </div>
+              <button type="button" className="icon-btn" style={{ width: 30, height: 30, border: 'none' }} onClick={() => setPreviewTpl(null)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            {previewTpl.detected_tags?.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '12px 20px', background: 'var(--white)', borderBottom: '1px solid var(--line)' }}>
+                {previewTpl.detected_tags.map((tag) => (
+                  <span key={tag} className="tag-chip">{`{${tag}}`}</span>
                 ))}
               </div>
             )}
+
+            <div style={{ padding: 24, maxHeight: '72vh', overflowY: 'auto', background: 'var(--mist)' }}>
+              <div style={{ width: 619, height: 876, margin: '0 auto', position: 'relative' }}>
+                <div style={{ width: 794, transform: 'scale(0.78)', transformOrigin: 'top left' }}>
+                  <ReportDocumentPreview
+                    data={PREVIEW_DATA}
+                    center={activeCenter}
+                    templateName={previewTpl.name}
+                    modality={previewTpl.modality}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
+      )}
 
-      </div>
+      {/* Add Template Modal */}
+      {uploadOpen && (
+        <div className="modal-overlay" onClick={() => setUploadOpen(false)}>
+          <div className="modal-card" style={{ maxWidth: 480, padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 18, fontWeight: 600 }}>Add a template</h3>
+              <button type="button" className="icon-btn" style={{ width: 30, height: 30, border: 'none' }} onClick={() => setUploadOpen(false)}>
+                <X size={16} />
+              </button>
+            </div>
+
+            {isStateless && (
+              <div className="callout-error" style={{ marginBottom: 16, fontSize: 13 }}>
+                Template uploading is disabled in local stateless mode. Switch to the MongoDB backend (<span className="mono">backend-node</span>) to persist custom files.
+              </div>
+            )}
+
+            <form onSubmit={handleUpload} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Template name</label>
+                <input
+                  className="input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Standard Chest X-Ray"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Modality</label>
+                <select className="input" value={modality} onChange={(e) => setModality(e.target.value)}>
+                  <option value="USG">USG</option>
+                  <option value="X-RAY">X-Ray</option>
+                  <option value="CT/MRI">CT / MRI</option>
+                  <option value="DOPPLER">Doppler</option>
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Word file (.docx)</label>
+                <div
+                  onClick={() => inputRef.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setIsDragging(false);
+                    handleFilePick(e.dataTransfer?.files?.[0]);
+                  }}
+                  style={{
+                    padding: '26px 16px',
+                    borderRadius: 'var(--radius-panel)',
+                    border: `1.5px dashed ${isDragging ? 'var(--pine)' : file ? 'var(--pine)' : 'var(--line-strong)'}`,
+                    background: isDragging || file ? 'var(--pine-soft)' : 'var(--mist)',
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    ref={inputRef}
+                    type="file"
+                    accept=".docx"
+                    style={{ display: 'none' }}
+                    onChange={(e) => handleFilePick(e.target.files?.[0])}
+                  />
+                  {file ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                      <Check size={20} color="var(--pine)" />
+                      <span style={{ fontSize: 13.5, fontWeight: 600 }}>{file.name}</span>
+                      <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{(file.size / 1024).toFixed(1)} KB</span>
+                    </div>
+                  ) : (
+                    <>
+                      <Upload size={20} color="var(--ink-muted)" style={{ margin: '0 auto 8px' }} />
+                      <div style={{ fontSize: 13.5, color: 'var(--ink)' }}>Drop a .docx file or click to browse</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>Maximum 10 MB</div>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setUploadOpen(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={!file || isUploading}>
+                  {isUploading ? <Loader2 size={14} className="spin-slow" /> : <Upload size={14} />}
+                  Upload
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      {deleteTarget && (
+        <div className="modal-overlay" onClick={() => setDeleteTarget(null)}>
+          <div className="modal-card" style={{ maxWidth: 400, padding: 24 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>Delete template?</h3>
+            <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 20 }}>
+              This removes <strong>{deleteTarget.name}</strong> permanently.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeleteTarget(null)}>
+                Cancel
+              </button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={confirmDelete} disabled={isDeleting}>
+                {isDeleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

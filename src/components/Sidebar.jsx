@@ -1,72 +1,205 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, FileText, FilePlus } from 'lucide-react';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Home, FileText, FolderOpen, Settings, Plus, X, Menu } from 'lucide-react';
+import { useApp } from './AppContext';
+
+const NAV_ITEMS = [
+  { label: 'Home', path: '/', icon: Home, end: true },
+  { label: 'Reports', path: '/reports', icon: FileText, end: false },
+  { label: 'Templates', path: '/templates', icon: FolderOpen, end: false },
+  { label: 'Settings', path: '/settings', icon: Settings, end: false },
+];
 
 const Sidebar = () => {
-  const navItems = [
-    { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} /> },
-    { name: 'Create Report', path: '/create-report', icon: <FilePlus size={20} /> },
-    { name: 'Templates', path: '/templates', icon: <FileText size={20} /> },
-  ];
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { reports, mobileMenuOpen, setMobileMenuOpen, setPendingDraft, health, activeCenter } = useApp();
+
+  const close = () => setMobileMenuOpen(false);
+
+  const activeReportId = new URLSearchParams(location.search).get('id');
+
+  const handleNewReport = () => {
+    setPendingDraft({ reset: true, ts: Date.now() });
+    navigate('/reports');
+    close();
+  };
 
   return (
-    <aside style={{
-      width: '280px',
-      height: '100vh',
-      position: 'fixed',
-      left: 0,
-      top: 0,
-      background: 'var(--bg-surface)',
-      backdropFilter: 'blur(16px)',
-      borderRight: '1px solid var(--glass-border)',
-      display: 'flex',
-      flexDirection: 'column',
-      padding: '24px 0'
-    }}>
-      <div style={{ padding: '0 24px', marginBottom: '40px' }}>
-        <h2 style={{ fontSize: '1.5rem', background: 'linear-gradient(90deg, #FFFFFF, var(--primary))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-          AI Radiology
-        </h2>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>Enterprise SaaS</div>
-      </div>
+    <>
+      {/* Mobile Header */}
+      <header className="medra-mobile-bar no-print">
+        <button
+          type="button"
+          className="icon-btn"
+          style={{ border: 'none', background: 'transparent' }}
+          onClick={() => setMobileMenuOpen(true)}
+          aria-label="Open menu"
+        >
+          <Menu size={20} />
+        </button>
 
-      <nav style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '8px', padding: '0 16px' }}>
-        {navItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            style={({ isActive }) => ({
+        <div
+          onClick={() => navigate('/')}
+          style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}
+        >
+          <span className="medra-logo-mark" />
+          <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>Medra</span>
+        </div>
+
+        <button
+          type="button"
+          className="icon-btn"
+          style={{ border: 'none', background: 'transparent' }}
+          onClick={handleNewReport}
+          aria-label="New report"
+        >
+          <Plus size={20} />
+        </button>
+      </header>
+
+      <div
+        className={`medra-backdrop no-print ${mobileMenuOpen ? 'open' : ''}`}
+        onClick={close}
+      />
+
+      <aside className={`medra-sidebar no-print ${mobileMenuOpen ? 'open' : ''}`}>
+        {/* Brand Row */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 6px 18px' }}>
+          <div
+            onClick={() => {
+              navigate('/');
+              close();
+            }}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
+          >
+            <span className="medra-logo-mark" />
+            <span style={{ fontWeight: 700, fontSize: 17, letterSpacing: '-0.025em', color: 'var(--ink)' }}>
+              Medra
+            </span>
+          </div>
+
+          {mobileMenuOpen && (
+            <button
+              type="button"
+              className="icon-btn"
+              style={{ width: 30, height: 30, border: 'none', background: 'transparent' }}
+              onClick={close}
+              aria-label="Close menu"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        {/* + New report CTA (Exact Nira style) */}
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={handleNewReport}
+          style={{ width: '100%', marginBottom: 16, justifyContent: 'center', padding: '9px 12px' }}
+        >
+          <Plus size={15} /> New report
+        </button>
+
+        {/* Primary Navigation */}
+        <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.end}
+                onClick={close}
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+              >
+                <Icon size={17} strokeWidth={1.8} />
+                {item.label}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        {/* Recent Reports */}
+        <div style={{ marginTop: 26, flex: 1, overflowY: 'auto', minHeight: 0 }}>
+          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-muted)', padding: '0 10px 8px' }}>
+            Recent
+          </div>
+
+          {reports.length === 0 ? (
+            <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', padding: '2px 10px', lineHeight: 1.5 }}>
+              Reports you generate will appear here.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              {reports.slice(0, 10).map((report) => {
+                const isSelected = location.pathname.startsWith('/reports') && activeReportId === report._id;
+                return (
+                  <button
+                    key={report._id}
+                    type="button"
+                    className={`recent-item-btn ${isSelected ? 'active' : ''}`}
+                    onClick={() => {
+                      navigate(`/reports?id=${report._id}`);
+                      close();
+                    }}
+                  >
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {report.patient_name && report.patient_name !== 'N/A'
+                        ? report.patient_name
+                        : `${report.modality || 'USG'} report`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* User Footer */}
+        <div
+          style={{
+            marginTop: 12,
+            paddingTop: 12,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            paddingLeft: 4,
+            paddingRight: 4,
+          }}
+        >
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: '50%',
+              background: '#dce7e4',
+              color: 'var(--pine)',
               display: 'flex',
               alignItems: 'center',
-              gap: '12px',
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-md)',
-              color: isActive ? '#fff' : 'var(--text-muted)',
-              background: isActive ? 'linear-gradient(90deg, rgba(59, 130, 246, 0.15), transparent)' : 'transparent',
-              borderLeft: isActive ? '3px solid var(--primary)' : '3px solid transparent',
-              textDecoration: 'none',
-              fontWeight: isActive ? 500 : 400,
-              transition: 'var(--transition)',
-            })}
+              justifyContent: 'center',
+              fontSize: 12.5,
+              fontWeight: 700,
+              flexShrink: 0,
+            }}
           >
-            {item.icon}
-            {item.name}
-          </NavLink>
-        ))}
-      </nav>
-
-      <div style={{ padding: '24px', borderTop: '1px solid var(--glass-border)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>
-            L
+            {(activeCenter?.shortCode || 'DC').slice(0, 2).toUpperCase()}
           </div>
-          <div style={{ overflow: 'hidden' }}>
-            <div style={{ fontWeight: 500, fontSize: '0.9rem', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>Local User</div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Admin</div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {activeCenter?.name || 'Diagnostic Center'}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--ink-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span className={`status-dot ${health.status}`} />
+              {health.status === 'online'
+                ? health.mode === 'mongodb' ? 'Cloud workspace' : 'Local workspace'
+                : 'Offline'}
+            </div>
           </div>
         </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 };
 
