@@ -51,16 +51,3 @@ export function formatTagLabel(tag) {
   if (TAG_LABELS[tag]) return TAG_LABELS[tag];
   return tag.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
-
-export function formatRelativeTime(isoString) {
-  if (!isoString) return 'Just now';
-  const diffSec = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
-  if (diffSec < 15) return 'Just now';
-  if (diffSec < 60) return `${diffSec} sec ago`;
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} minute${diffMin === 1 ? '' : 's'} ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return diffHr === 1 ? '1 hour ago' : `${diffHr} hours ago`;
-  if (diffHr < 48) return 'Yesterday';
-  return new Date(isoString).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}

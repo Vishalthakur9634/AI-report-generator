@@ -10,7 +10,8 @@ const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
 const DeliverModal = ({ report, onReport, onClose }) => {
   const { centerApi } = useApp();
   const { addToast } = useToast();
-  const [phone, setPhone] = useState(report.phone || '');
+  const [phone, setPhone] = useState(report.phone ? `+${report.phone}` : '');
+  const [agreed, setAgreed] = useState(report.share_consent);
   const [link, setLink] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -29,7 +30,7 @@ const DeliverModal = ({ report, onReport, onClose }) => {
   const createLink = (e) => {
     e.preventDefault();
     run(async () => {
-      const { report: updated, ...created } = await call('/link', 'POST', { phone, version: report.version });
+      const { report: updated, ...created } = await call('/link', 'POST', { phone, consent: agreed, version: report.version });
       setLink(created);
       onReport(updated);
     });
@@ -74,7 +75,11 @@ const DeliverModal = ({ report, onReport, onClose }) => {
               className="input" type="tel" required aria-label="Patient's mobile number" placeholder="Patient's mobile number"
               style={{ flex: '1 1 200px', width: 'auto' }} value={phone} onChange={(e) => setPhone(e.target.value)}
             />
-            <button type="submit" className="btn btn-primary" disabled={busy}>Create link</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || !agreed}>Create link</button>
+            <label className="check">
+              <input type="checkbox" checked={agreed} disabled={report.share_consent} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>The patient agreed to get the report on WhatsApp</span>
+            </label>
           </form>
         )}
         {isLocal && (
