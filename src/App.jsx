@@ -11,9 +11,9 @@ import Formats from './pages/Formats';
 import Settings from './pages/Settings';
 
 const MainLayout = ({ children }) => (
-  <div className="medra-shell">
+  <div className="app-shell">
     <Sidebar />
-    <main className="medra-main">{children}</main>
+    <main className="app-main">{children}</main>
   </div>
 );
 

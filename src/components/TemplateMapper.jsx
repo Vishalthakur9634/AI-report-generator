@@ -40,13 +40,13 @@ const TemplateMapper = ({ analysis, busy, onBack, onSave }) => {
   return (
     <div>
       <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginBottom: 14, lineHeight: 1.5 }}>
-        Medra found these lines in your report. Check what each one is. Coloured lines are replaced for every new patient.
+        Aarogya found these lines in your report. Check what each one is. Coloured lines are replaced for every new patient.
       </p>
       <div style={{ maxHeight: '50vh', overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--radius-control)' }}>
         {blocks.map((block) => {
           const changes = block.role !== 'keep' || block.fields.length > 0;
           return (
-            <div key={block.index} style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)', background: changes ? 'var(--pine-soft)' : 'var(--white)' }}>
+            <div key={block.index} style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)', background: changes ? 'var(--brand-soft)' : 'var(--white)' }}>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 13.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                   {block.text.trim() || <em style={{ color: 'var(--ink-muted)' }}>(empty)</em>}

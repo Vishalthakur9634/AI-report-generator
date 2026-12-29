@@ -32,11 +32,11 @@ export function ToastProvider({ children }) {
               key={toast.id}
               className="toast-card"
               style={{
-                borderColor: isErr ? 'var(--brick-border)' : isOk ? 'var(--pine-border)' : 'var(--line)',
+                borderColor: isErr ? 'var(--brick-border)' : isOk ? 'var(--brand-border)' : 'var(--line)',
                 background: isErr ? 'var(--brick-soft)' : 'var(--white)',
               }}
             >
-              <span style={{ marginTop: 2, flexShrink: 0, color: isErr ? 'var(--brick)' : isOk ? 'var(--pine)' : 'var(--ink-muted)' }}>
+              <span style={{ marginTop: 2, flexShrink: 0, color: isErr ? 'var(--brick)' : isOk ? 'var(--brand)' : 'var(--ink-muted)' }}>
                 {isOk ? <Check size={15} /> : isErr ? <AlertCircle size={15} /> : <Info size={15} />}
               </span>
               <span style={{ flex: 1, lineHeight: 1.45 }}>{toast.message}</span>

@@ -2,6 +2,7 @@ import React from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Home, FileText, FolderOpen, ListChecks, LogOut, Settings, Plus, X, Menu } from 'lucide-react';
 import { useApp } from './AppContext';
+import Logo from './Logo';
 
 const NAV_ITEMS = [
   { label: 'Home', path: '/', icon: Home, end: true },
@@ -29,7 +30,7 @@ const Sidebar = () => {
   return (
     <>
       {/* Mobile Header */}
-      <header className="medra-mobile-bar no-print">
+      <header className="app-mobile-bar no-print">
         <button
           type="button"
           className="icon-btn"
@@ -40,13 +41,9 @@ const Sidebar = () => {
           <Menu size={20} />
         </button>
 
-        <div
-          onClick={() => navigate('/')}
-          style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}
-        >
-          <span className="medra-logo-mark" />
-          <span style={{ fontWeight: 700, fontSize: 16, letterSpacing: '-0.02em' }}>Medra</span>
-        </div>
+        <button type="button" className="brand-btn" onClick={() => navigate('/')} aria-label="Aarogya home">
+          <Logo size={28} fontSize={19} />
+        </button>
 
         <button
           type="button"
@@ -60,25 +57,24 @@ const Sidebar = () => {
       </header>
 
       <div
-        className={`medra-backdrop no-print ${mobileMenuOpen ? 'open' : ''}`}
+        className={`app-backdrop no-print ${mobileMenuOpen ? 'open' : ''}`}
         onClick={close}
       />
 
-      <aside className={`medra-sidebar no-print ${mobileMenuOpen ? 'open' : ''}`}>
+      <aside className={`app-sidebar no-print ${mobileMenuOpen ? 'open' : ''}`}>
         {/* Brand Row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 6px 18px' }}>
-          <div
+          <button
+            type="button"
+            className="brand-btn"
+            aria-label="Aarogya home"
             onClick={() => {
               navigate('/');
               close();
             }}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}
           >
-            <span className="medra-logo-mark" />
-            <span style={{ fontWeight: 700, fontSize: 17, letterSpacing: '-0.025em', color: 'var(--ink)' }}>
-              Medra
-            </span>
-          </div>
+            <Logo size={34} fontSize={22} />
+          </button>
 
           {mobileMenuOpen && (
             <button
@@ -93,12 +89,11 @@ const Sidebar = () => {
           )}
         </div>
 
-        {/* + New report CTA (Exact Nira style) */}
+        {/* New report */}
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-new"
           onClick={handleNewReport}
-          style={{ width: '100%', marginBottom: 16, justifyContent: 'center', padding: '9px 12px' }}
         >
           <Plus size={15} /> New report
         </button>
@@ -124,12 +119,12 @@ const Sidebar = () => {
 
         {/* Recent Reports */}
         <div style={{ marginTop: 26, flex: 1, overflowY: 'auto', minHeight: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-muted)', padding: '0 10px 8px' }}>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--night-muted)', padding: '0 10px 8px' }}>
             Recent
           </div>
 
           {reports.length === 0 ? (
-            <div style={{ fontSize: 12.5, color: 'var(--ink-subtle)', padding: '2px 10px', lineHeight: 1.5 }}>
+            <div style={{ fontSize: 13, color: 'var(--night-muted)', padding: '2px 10px', lineHeight: 1.5 }}>
               Reports you generate will appear here.
             </div>
           ) : (
@@ -162,7 +157,8 @@ const Sidebar = () => {
         <div
           style={{
             marginTop: 12,
-            paddingTop: 12,
+            paddingTop: 14,
+            borderTop: '1px solid var(--night-line)',
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -175,8 +171,8 @@ const Sidebar = () => {
               width: 34,
               height: 34,
               borderRadius: '50%',
-              background: '#dce7e4',
-              color: 'var(--pine)',
+              background: 'var(--marker)',
+              color: 'var(--night)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -188,10 +184,10 @@ const Sidebar = () => {
             {(activeCenter?.shortCode || 'DC').slice(0, 2).toUpperCase()}
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--white)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activeCenter?.name || 'Diagnostic Center'}
             </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+            <div style={{ fontSize: 12.5, color: 'var(--night-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
               <span className={`status-dot ${health.status}`} />
               {health.status === 'offline' ? 'Server offline' : user.name}
             </div>
