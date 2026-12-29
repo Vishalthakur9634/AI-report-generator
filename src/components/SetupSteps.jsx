@@ -14,7 +14,7 @@ const SetupSteps = () => {
     ...(isAdmin ? [
       { title: 'Complete the letterhead', text: 'Address and phone number of the center.', to: '/settings', done: Boolean(activeCenter.addressLine1 && activeCenter.phone1) },
       { title: 'Approve the normal wording', text: 'Used when the doctor says “rest normal”.', to: '/formats', done: formats.some((f) => f.approved_by) },
-      { title: 'Add your own Word report', text: 'Optional. Reports then look like your old ones.', to: '/templates', done: templates.some((t) => t._id !== STANDARD_TEMPLATE) },
+      { title: 'Add your own report design', text: 'Optional. Upload an old PDF or Word report, and new ones look like it.', to: '/templates', done: templates.some((t) => t._id !== STANDARD_TEMPLATE) },
     ] : []),
   ];
   if (!canSign || templatesLoading || hidden.includes(activeCenter.id) || steps.every((step) => step.done)) return null;

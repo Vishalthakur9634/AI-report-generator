@@ -2014,7 +2014,180 @@ select.chip-btn:hover {
   color: var(--brick);
 }
 
+/* ==========================================================================
+   Adding a template from a file
+   ========================================================================== */
+.field-label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.file-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 26px 16px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.file-drop.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.file-drop strong {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.file-drop small {
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+.pdf-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+.pdf-area-paper {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  border: 1px solid var(--line-strong);
+  user-select: none;
+}
+
+.pdf-area-paper canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pdf-area-removed {
+  position: absolute;
+  outline: 1px dashed var(--brick-border);
+}
+
+.pdf-area-box {
+  position: absolute;
+  border: 2px solid var(--brand);
+  background: color-mix(in srgb, var(--brand) 9%, transparent);
+}
+
+.pdf-area-box b {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  background: var(--brand);
+  color: var(--white);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.pdf-area-edge {
+  position: absolute;
+  touch-action: none;
+}
+
+.pdf-area-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 4px;
+  background: var(--brand);
+}
+
+.pdf-area-edge.top,
+.pdf-area-edge.bottom {
+  left: 0;
+  right: 0;
+  height: 20px;
+  cursor: ns-resize;
+}
+
+.pdf-area-edge.top::after,
+.pdf-area-edge.bottom::after {
+  width: 44px;
+  height: 7px;
+}
+
+.pdf-area-edge.left,
+.pdf-area-edge.right {
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  cursor: ew-resize;
+}
+
+.pdf-area-edge.left::after,
+.pdf-area-edge.right::after {
+  width: 7px;
+  height: 44px;
+}
+
+.pdf-area-edge.top { top: -11px; }
+.pdf-area-edge.bottom { bottom: -11px; }
+.pdf-area-edge.left { left: -11px; }
+.pdf-area-edge.right { right: -11px; }
+
+.pdf-area-edge:focus-visible {
+  outline: 2px solid var(--ink);
+}
+
+.pdf-area-side > *,
+.pdf-area-side .check + .check {
+  margin-bottom: 14px;
+}
+
+.pdf-area-side fieldset {
+  padding: 0;
+  border: none;
+}
+
+.pdf-area-side legend {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.pdf-area-side .check + .check {
+  margin-top: 10px;
+}
+
+.pdf-area-side .check small {
+  display: block;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.pdf-area-note {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
 @media (max-width: 700px) {
+  .pdf-area {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .stats {
     grid-template-columns: 1fr 1fr;
   }
@@ -2130,6 +2303,16 @@ select.chip-btn:hover {
   background: #ffffff;
   border: 1px solid #dfe0e5;
   color: #000000;
+}
+
+/* Floating pictures: docx-preview would line them up like letters and push the text down */
+.docx-preview div[style*="height: 0px"] {
+  vertical-align: top;
+}
+
+.docx-preview div[style*="height: 0px"] > img {
+  display: block;
+  max-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

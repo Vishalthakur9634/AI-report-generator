@@ -96,7 +96,7 @@ const TemplateMapper = ({ analysis, busy, onBack, onSave }) => {
 
       {analysis.header_text.length > 0 && (
         <p style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 12 }}>
-          The page header and footer stay the same: “{analysis.header_text.join(' / ').slice(0, 300)}”
+          The letterhead stays the same: “{analysis.header_text.join(' / ').slice(0, 300)}”
         </p>
       )}
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 13.5, margin: '14px 0 18px', cursor: 'pointer' }}>

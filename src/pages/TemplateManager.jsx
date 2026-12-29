@@ -1,12 +1,12 @@
-import React, { useCallback, useState, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Download, Plus, Search, FileText, Trash2, Eye, Upload, X, Loader2, Check } from 'lucide-react';
+import { Download, Plus, Search, FileText, Trash2, Eye, X } from 'lucide-react';
 import { saveBlob } from '../services/api';
 import { useApp } from '../components/AppContext';
 import PageHeader from '../components/PageHeader';
 import { useToast } from '../components/ToastContext';
 import DocxPreview from '../components/DocxPreview';
-import TemplateMapper from '../components/TemplateMapper';
+import AddTemplate from '../components/AddTemplate';
 
 const TABS = ['All templates', 'USG', 'X-RAY', 'CT/MRI', 'DOPPLER'];
 
@@ -24,14 +24,6 @@ const TemplateManager = () => {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const [file, setFile] = useState(null);
-  const [name, setName] = useState('');
-  const [modality, setModality] = useState('USG');
-  const [isDragging, setIsDragging] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [analysis, setAnalysis] = useState(null); // lines found in an old report
-  const inputRef = useRef(null);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return templates.filter((t) => {
@@ -44,64 +36,6 @@ const TemplateManager = () => {
       return tabMatch && searchMatch;
     });
   }, [templates, search, activeTab]);
-
-  const handleFilePick = (picked) => {
-    if (!picked) return;
-    if (!picked.name.toLowerCase().endsWith('.docx')) {
-      addToast('Only .docx files are supported.', 'error');
-      return;
-    }
-    if (picked.size > 10 * 1024 * 1024) {
-      addToast('File size must be under 10 MB.', 'error');
-      return;
-    }
-    setFile(picked);
-    if (!name.trim()) {
-      setName(picked.name.replace(/\.docx$/i, '').replace(/[_-]+/g, ' '));
-    }
-  };
-
-  const closeUpload = () => {
-    setUploadOpen(false);
-    setAnalysis(null);
-    setFile(null);
-    setName('');
-  };
-
-  /** Without a mapping, an old report is first shown line by line for checking. */
-  const submitFile = async (mapping) => {
-    if (!file || !name.trim()) {
-      addToast('Provide a template name and .docx file.', 'error');
-      return;
-    }
-    const createForm = (fields) => {
-      const form = new FormData();
-      Object.entries(fields).forEach(([key, value]) => form.append(key, value));
-      return form;
-    };
-    setIsUploading(true);
-    try {
-      if (!mapping) {
-        const found = await centerApi('/templates/analyze', { method: 'POST', body: createForm({ file }) });
-        if (!found.has_tags) {
-          setAnalysis(found);
-          return;
-        }
-      }
-      const saved = await centerApi('/templates/upload', {
-        method: 'POST',
-        body: createForm({ name: name.trim(), modality, ...(mapping && { mapping: JSON.stringify(mapping) }), file }),
-      });
-      closeUpload();
-      await refreshTemplates();
-      setPreviewTpl(saved);
-      addToast([`Created "${saved.name}".`, ...saved.warnings].join(' '), saved.warnings.length ? 'info' : 'success', 7000);
-    } catch (err) {
-      addToast(err.message, 'error', 6000);
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
@@ -137,7 +71,7 @@ const TemplateManager = () => {
     <div className="animate-fade-in">
       <PageHeader
         title="Templates"
-        text="Upload an old Word report, and Aarogya turns it into this center's own template."
+        text="Upload an old report as a PDF or Word file, and Aarogya turns it into this center's own template."
         action={isAdmin && (
           <button type="button" className="btn btn-primary" onClick={() => setUploadOpen(true)}>
             <Plus size={16} /> Add template
@@ -307,102 +241,14 @@ const TemplateManager = () => {
         </div>
       )}
 
-      {/* Add Template Modal */}
       {uploadOpen && (
-        <div className="modal-overlay">
-          <div className="modal-card" style={{ maxWidth: analysis ? 820 : 480, padding: 24 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 600 }}>{analysis ? 'Check the lines' : 'Add a template'}</h3>
-              <button type="button" className="icon-btn" style={{ width: 30, height: 30, border: 'none' }} aria-label="Close" onClick={closeUpload}>
-                <X size={16} />
-              </button>
-            </div>
-
-            {analysis ? (
-              <TemplateMapper analysis={analysis} busy={isUploading} onBack={() => setAnalysis(null)} onSave={submitFile} />
-            ) : (
-            <form onSubmit={(e) => { e.preventDefault(); submitFile(); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Template name</label>
-                <input
-                  className="input"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Standard Chest X-Ray"
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Modality</label>
-                <select className="input" value={modality} onChange={(e) => setModality(e.target.value)}>
-                  <option value="USG">USG</option>
-                  <option value="X-RAY">X-Ray</option>
-                  <option value="CT/MRI">CT / MRI</option>
-                  <option value="DOPPLER">Doppler</option>
-                </select>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Word file (.docx)</label>
-                <div
-                  onClick={() => inputRef.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setIsDragging(false);
-                    handleFilePick(e.dataTransfer?.files?.[0]);
-                  }}
-                  style={{
-                    padding: '26px 16px',
-                    borderRadius: 'var(--radius-panel)',
-                    border: `1.5px dashed ${isDragging ? 'var(--brand)' : file ? 'var(--brand)' : 'var(--line-strong)'}`,
-                    background: isDragging || file ? 'var(--brand-soft)' : 'var(--mist)',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    ref={inputRef}
-                    type="file"
-                    accept=".docx"
-                    style={{ display: 'none' }}
-                    onChange={(e) => handleFilePick(e.target.files?.[0])}
-                  />
-                  {file ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                      <Check size={20} color="var(--brand)" />
-                      <span style={{ fontSize: 13.5, fontWeight: 600 }}>{file.name}</span>
-                      <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{(file.size / 1024).toFixed(1)} KB</span>
-                    </div>
-                  ) : (
-                    <>
-                      <Upload size={20} color="var(--ink-muted)" style={{ margin: '0 auto 8px' }} />
-                      <div style={{ fontSize: 13.5, color: 'var(--ink)' }}>Drop a .docx file or click to browse</div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
-                        An old report from this center, or a file with tags like {'{patient_name}'} · Maximum 10 MB
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-                <button type="button" className="btn btn-secondary" onClick={closeUpload}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary" disabled={!file || isUploading}>
-                  {isUploading ? <Loader2 size={14} className="spin-slow" /> : <Upload size={14} />}
-                  Continue
-                </button>
-              </div>
-            </form>
-            )}
-          </div>
-        </div>
+        <AddTemplate
+          onClose={() => setUploadOpen(false)}
+          onSaved={(saved) => {
+            setUploadOpen(false);
+            setPreviewTpl(saved);
+          }}
+        />
       )}
 
       {/* Delete Confirm Modal */}
