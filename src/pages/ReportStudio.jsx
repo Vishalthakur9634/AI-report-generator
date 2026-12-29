@@ -397,7 +397,7 @@ const ReportStudio = () => {
 
   return (
     <div className="studio-split">
-      {/* ==================== CENTER PANE (Nira Chat / Summary Pane) ==================== */}
+      {/* ==================== CENTER PANE ==================== */}
       <section className="studio-chat-pane no-print">
         {/* Minimal Top Header */}
         <div
@@ -447,11 +447,11 @@ const ReportStudio = () => {
             {/* EMPTY STATE */}
             {!result && !isGenerating && !submittedNote && (
               <div style={{ paddingTop: 'clamp(28px, 10vh, 72px)' }}>
-                <h2 style={{ fontSize: 22, fontWeight: 600, color: 'var(--ink)', marginBottom: 6 }}>
+                <h2 style={{ fontSize: 30, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>
                   Start a clinical report
                 </h2>
                 <p style={{ fontSize: 14.5, color: 'var(--ink-muted)', marginBottom: 20, lineHeight: 1.55 }}>
-                  Type shorthand findings or dictate below. Medra formats the full report and highlights key impressions alongside your letterhead on the right.
+                  Type shorthand findings or dictate below. Aarogya formats the full report and highlights key impressions alongside your letterhead on the right.
                 </p>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -487,14 +487,14 @@ const ReportStudio = () => {
                         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{preset.label}</div>
                         <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>{preset.summary}</div>
                       </div>
-                      <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--pine)' }}>Use sample</span>
+                      <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--brand)' }}>Use sample</span>
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* SUBMITTED USER DICTATION BUBBLE (Exact Nira Page 3 style) */}
+            {/* SUBMITTED USER DICTATION BUBBLE */}
             {submittedNote && (
               <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                 <div
@@ -554,11 +554,11 @@ const ReportStudio = () => {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: 5,
-                          color: done ? 'var(--pine)' : active ? 'var(--ink)' : 'var(--ink-subtle)',
+                          color: done ? 'var(--brand)' : active ? 'var(--ink)' : 'var(--ink-subtle)',
                           fontWeight: active ? 500 : 400,
                         }}
                       >
-                        {done ? <Check size={12} /> : <span style={{ width: 6, height: 6, borderRadius: '50%', background: active ? 'var(--pine)' : 'var(--line)' }} />}
+                        {done ? <Check size={12} /> : <span style={{ width: 6, height: 6, borderRadius: '50%', background: active ? 'var(--brand)' : 'var(--line)' }} />}
                         {label.replace('…', '')}
                       </span>
                     );
@@ -639,7 +639,7 @@ const ReportStudio = () => {
                   </div>
                 )}
 
-                {/* Source Pill (exact Nira page 3 style) */}
+                {/* Source Pill */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <span className="source-pill">
                     <FileText size={13} color="var(--ink-muted)" />
@@ -829,7 +829,7 @@ const ReportStudio = () => {
                   </div>
                 )}
 
-                {/* Action Button Row (Exact Nira Page 3 style) */}
+                {/* Action Button Row */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
                   {canSign && !isFinal && (
                     <button
@@ -936,7 +936,7 @@ const ReportStudio = () => {
             </div>
 
             <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--ink-subtle)', marginTop: 8 }}>
-              Medra can make mistakes. Always review clinical findings before signing the final report.
+              Aarogya can make mistakes. Always review clinical findings before signing the final report.
             </div>
           </div>
         </div>
@@ -1086,7 +1086,7 @@ const ReportStudio = () => {
             </div>
             <p style={{ fontSize: 14, color: 'var(--ink-secondary)', lineHeight: 1.55, marginBottom: 18 }}>
               The Groq API temporarily throttled requests on this key. Wait a minute and try again, or check quota in{' '}
-              <a href="https://console.groq.com" target="_blank" rel="noreferrer" style={{ color: 'var(--pine)', textDecoration: 'underline' }}>
+              <a href="https://console.groq.com" target="_blank" rel="noreferrer" style={{ color: 'var(--brand)', textDecoration: 'underline' }}>
                 console.groq.com
               </a>.
             </p>

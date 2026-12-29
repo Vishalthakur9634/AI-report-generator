@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUp, Mic, MicOff, FileText, Stethoscope, Activity, FileCheck2 } from 'lucide-react';
 import { useApp } from '../components/AppContext';
 import { useToast } from '../components/ToastContext';
+import ScanFan from '../components/ScanFan';
 import { CLINICAL_PRESETS, formatRelativeTime } from '../data/clinicalPresets';
 
 function getGreeting() {
@@ -115,31 +116,19 @@ const Home = () => {
   const greeting = getGreeting();
 
   return (
-    <div
-      className="animate-fade-in"
-      style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        padding: 'clamp(44px, 10vh, 96px) 24px 64px',
-        background: 'var(--white)',
-      }}
-    >
-      <div style={{ width: '100%', maxWidth: 720 }}>
-        {/* Calm Editorial Greeting */}
-        <h1 style={{ fontSize: 32, fontWeight: 700, color: 'var(--ink)', letterSpacing: '-0.025em', marginBottom: 6 }}>
-          {greeting}, {user.name}
-        </h1>
-        <p style={{ fontSize: 15.5, color: 'var(--ink-muted)', marginBottom: 24 }}>
-          What report are you drafting today?
-        </p>
+    <div className="home animate-fade-in">
+      <div className="home-band">
+        <ScanFan className="home-scan" />
+        <h1>{greeting}, {user.name}</h1>
+        <p>Speak or type your findings to start a report.</p>
+      </div>
 
-        {/* Central Composer Box (Exact Nira Page 2 feel) */}
-        <div className={`composer-box ${isListening ? 'recording' : ''}`} style={{ marginBottom: 20 }}>
+      <div className="home-body">
+        {/* Notes box, overlapping the band */}
+        <div className={`composer-box ${isListening ? 'recording' : ''}`} style={{ marginBottom: 34 }}>
           <textarea
             className="composer-textarea"
-            rows={3}
+            rows={4}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onKeyDown={(e) => {
@@ -220,53 +209,27 @@ const Home = () => {
           </div>
         </div>
 
-        {/* 3 Clean Starter Cards (Exact Nira Page 2 rhythm) */}
-        <div className="home-starter-grid" style={{ marginBottom: 42 }}>
-          {CLINICAL_PRESETS.map((preset, idx) => {
-            const Icon = STARTER_ICONS[idx % STARTER_ICONS.length];
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handleSubmit(preset.transcript, 'usg-abdomen')}
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                  textAlign: 'left',
-                  padding: '18px 18px 20px',
-                  borderRadius: 'var(--radius-panel)',
-                  border: '1px solid var(--line)',
-                  background: 'var(--white)',
-                  cursor: 'pointer',
-                  transition: 'background 0.16s ease, border-color 0.16s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'var(--mist)';
-                  e.currentTarget.style.borderColor = 'var(--line-strong)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'var(--white)';
-                  e.currentTarget.style.borderColor = 'var(--line)';
-                }}
-              >
-                <Icon size={17} color="var(--pine)" strokeWidth={1.8} style={{ marginBottom: 12 }} />
-                <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink)', marginBottom: 4 }}>
-                  {preset.label}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.45 }}>
-                  {preset.summary}
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <div className="home-columns">
+        <section>
+          <h2>Try a sample case</h2>
+          <div className="sample-list">
+            {CLINICAL_PRESETS.map((preset, idx) => {
+              const Icon = STARTER_ICONS[idx % STARTER_ICONS.length];
+              return (
+                <button key={preset.id} type="button" onClick={() => handleSubmit(preset.transcript, 'usg-abdomen')}>
+                  <span className="sample-icon"><Icon size={18} strokeWidth={1.9} /></span>
+                  <span>
+                    <strong>{preset.label}</strong>
+                    <small>{preset.summary}</small>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-        {/* Continue where you left off */}
-        <div>
-          <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)', marginBottom: 12 }}>
-            Continue where you left off
-          </h2>
+        <section>
+          <h2>Recent reports</h2>
 
           {reports.length === 0 ? (
             <div
@@ -282,7 +245,7 @@ const Home = () => {
                 flexWrap: 'wrap',
               }}
             >
-              <span>No reports drafted yet. Start above or click a sample case to see Medra in action.</span>
+              <span>No reports yet. Your reports will appear here.</span>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
@@ -337,6 +300,7 @@ const Home = () => {
               ))}
             </div>
           )}
+        </section>
         </div>
       </div>
     </div>

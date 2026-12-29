@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RefreshCw, Plus, Trash2, Check, X } from 'lucide-react';
 import { useApp } from '../components/AppContext';
 import CenterMembers from '../components/CenterMembers';
+import PageHeader from '../components/PageHeader';
 import { useToast } from '../components/ToastContext';
 
 const Row = ({ title, desc, control }) => (
@@ -97,12 +98,9 @@ const Settings = () => {
   };
 
   return (
-    <div className="animate-fade-in" style={{ padding: '40px clamp(20px, 4vw, 56px) 64px', maxWidth: 780, width: '100%' }}>
-      <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>Settings</h1>
-      <p style={{ fontSize: 14.5, color: 'var(--ink-muted)', marginBottom: 30 }}>
-        Manage your diagnostic centers, their letterheads and the people who use them.
-      </p>
-
+    <div className="animate-fade-in">
+      <PageHeader title="Settings" text="Manage your diagnostic centers, their letterheads and the people who use them." />
+      <div className="page-body" style={{ maxWidth: 860 }}>
       {/* Section 1: Diagnostic Centers & A4 Letterhead */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 10 }}>
         <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)' }}>Diagnostic centers</h2>
@@ -453,6 +451,7 @@ const Settings = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

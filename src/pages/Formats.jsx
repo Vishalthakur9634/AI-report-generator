@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
 import { useApp } from '../components/AppContext';
+import PageHeader from '../components/PageHeader';
 import { useToast } from '../components/ToastContext';
 
 const FormatEditor = ({ format }) => {
@@ -73,11 +74,12 @@ const Formats = () => {
   const format = formats.find((f) => f.key === selected) || formats[0];
 
   return (
-    <div className="animate-fade-in" style={{ padding: '40px clamp(20px, 4vw, 56px) 64px', maxWidth: 780, width: '100%' }}>
-      <h1 style={{ fontSize: 28, fontWeight: 700, marginBottom: 4 }}>Normal wording</h1>
-      <p style={{ fontSize: 14.5, color: 'var(--ink-muted)', marginBottom: 22 }}>
-        When a doctor says an organ, or “the rest”, is normal, {activeCenter.name} reports use this exact text.
-      </p>
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Normal wording"
+        text={`When a doctor says an organ, or “the rest”, is normal, ${activeCenter.name} reports use this exact text.`}
+      />
+      <div className="page-body" style={{ maxWidth: 860 }}>
       {format && (
         <>
           <select className="input" aria-label="Study" style={{ marginBottom: 18 }} value={format.key} onChange={(e) => setSelected(e.target.value)}>
@@ -86,6 +88,7 @@ const Formats = () => {
           <FormatEditor key={`${format.key}-${format.approved_at}`} format={format} />
         </>
       )}
+      </div>
     </div>
   );
 };

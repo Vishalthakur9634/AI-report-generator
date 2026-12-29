@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Download, Plus, Search, FileText, Trash2, Eye, Upload, X, Loader2, Check } from 'lucide-react';
 import { saveBlob } from '../services/api';
 import { useApp } from '../components/AppContext';
+import PageHeader from '../components/PageHeader';
 import { useToast } from '../components/ToastContext';
 import DocxPreview from '../components/DocxPreview';
 import TemplateMapper from '../components/TemplateMapper';
@@ -133,23 +134,17 @@ const TemplateManager = () => {
     loadSample().then((blob) => saveBlob(blob, `${previewTpl.name} sample.docx`)).catch((err) => addToast(err.message, 'error'));
 
   return (
-    <div className="animate-fade-in" style={{ padding: '40px clamp(20px, 4vw, 56px) 64px', maxWidth: 1080, width: '100%' }}>
-      {/* Header Row (Exact Nira Page 4 rhythm) */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 22 }}>
-        <div>
-          <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>Templates</h1>
-          <p style={{ fontSize: 14.5, color: 'var(--ink-muted)' }}>
-            Upload an old Word report, and Medra turns it into this center&apos;s own template.
-          </p>
-        </div>
-
-        {isAdmin && (
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Templates"
+        text="Upload an old Word report, and Aarogya turns it into this center's own template."
+        action={isAdmin && (
           <button type="button" className="btn btn-primary" onClick={() => setUploadOpen(true)}>
             <Plus size={16} /> Add template
           </button>
         )}
-      </div>
-
+      />
+      <div className="page-body">
       {/* Search Bar */}
       <div style={{ position: 'relative', marginBottom: 18 }}>
         <Search size={16} color="var(--ink-muted)" style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
@@ -364,8 +359,8 @@ const TemplateManager = () => {
                   style={{
                     padding: '26px 16px',
                     borderRadius: 'var(--radius-panel)',
-                    border: `1.5px dashed ${isDragging ? 'var(--pine)' : file ? 'var(--pine)' : 'var(--line-strong)'}`,
-                    background: isDragging || file ? 'var(--pine-soft)' : 'var(--mist)',
+                    border: `1.5px dashed ${isDragging ? 'var(--brand)' : file ? 'var(--brand)' : 'var(--line-strong)'}`,
+                    background: isDragging || file ? 'var(--brand-soft)' : 'var(--mist)',
                     textAlign: 'center',
                     cursor: 'pointer',
                   }}
@@ -379,7 +374,7 @@ const TemplateManager = () => {
                   />
                   {file ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                      <Check size={20} color="var(--pine)" />
+                      <Check size={20} color="var(--brand)" />
                       <span style={{ fontSize: 13.5, fontWeight: 600 }}>{file.name}</span>
                       <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{(file.size / 1024).toFixed(1)} KB</span>
                     </div>
@@ -429,6 +424,7 @@ const TemplateManager = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };
