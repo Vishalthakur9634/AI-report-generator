@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { RefreshCw, Plus, Trash2, Check, X } from 'lucide-react';
-import { API_URL } from '../services/api';
 import { useApp } from '../components/AppContext';
+import CenterMembers from '../components/CenterMembers';
 import { useToast } from '../components/ToastContext';
 
 const Row = ({ title, desc, control }) => (
@@ -26,7 +26,6 @@ const Row = ({ title, desc, control }) => (
 
 function blankCenter() {
   return {
-    id: `center-${Date.now()}`,
     name: '',
     shortCode: 'DC',
     tagline: 'DIAGNOSTIC & IMAGING CENTER',
@@ -55,7 +54,6 @@ function blankCenter() {
 const Settings = () => {
   const {
     health,
-    reports,
     settings,
     updateSettings,
     centers,
@@ -63,40 +61,31 @@ const Settings = () => {
     saveCenter,
     deleteCenter,
     refreshHealth,
-    refreshReports,
   } = useApp();
   const { addToast } = useToast();
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [clearing, setClearing] = useState(false);
+  const [deletingCenter, setDeletingCenter] = useState(null);
   const [editingCenter, setEditingCenter] = useState(null);
 
-  const handleClearHistory = async () => {
-    setClearing(true);
+  const handleSaveCenterForm = async (e) => {
+    e.preventDefault();
     try {
-      await Promise.all(
-        reports.map((r) => fetch(`${API_URL}/reports/${r._id}`, { method: 'DELETE' }).catch(() => null))
-      );
-      await refreshReports();
-      setConfirmClear(false);
-      addToast('Report history cleared.', 'success');
-    } finally {
-      setClearing(false);
+      const saved = await saveCenter(editingCenter);
+      setEditingCenter(null);
+      addToast(`Saved "${saved.name}".`, 'success');
+    } catch (err) {
+      addToast(err.message, 'error');
     }
   };
 
-  const handleSaveCenterForm = (e) => {
-    e.preventDefault();
-    if (!editingCenter?.name?.trim()) {
-      addToast('Enter a diagnostic center name.', 'error');
-      return;
+  const handleDeleteCenter = async () => {
+    try {
+      await deleteCenter(deletingCenter.id);
+      addToast(`Deleted ${deletingCenter.name}.`, 'info');
+    } catch (err) {
+      addToast(err.message, 'error', 5000);
+    } finally {
+      setDeletingCenter(null);
     }
-    saveCenter({
-      ...editingCenter,
-      name: editingCenter.name.trim(),
-      shortCode: (editingCenter.shortCode || editingCenter.name.slice(0, 2)).toUpperCase(),
-    });
-    setEditingCenter(null);
-    addToast(`Saved "${editingCenter.name.trim()}" letterhead.`, 'success');
   };
 
   const updateDoctor = (idx, field, val) => {
@@ -111,7 +100,7 @@ const Settings = () => {
     <div className="animate-fade-in" style={{ padding: '40px clamp(20px, 4vw, 56px) 64px', maxWidth: 780, width: '100%' }}>
       <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>Settings</h1>
       <p style={{ fontSize: 14.5, color: 'var(--ink-muted)', marginBottom: 30 }}>
-        Configure diagnostic center letterheads, reporting defaults, and privacy.
+        Manage your diagnostic centers, their letterheads and the people who use them.
       </p>
 
       {/* Section 1: Diagnostic Centers & A4 Letterhead */}
@@ -188,22 +177,21 @@ const Settings = () => {
                     Use center
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => setEditingCenter(JSON.parse(JSON.stringify(c)))}
-                >
-                  Edit letterhead
-                </button>
-                {centers.length > 1 && (
+                {c.role === 'admin' && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setEditingCenter(JSON.parse(JSON.stringify(c)))}
+                  >
+                    Edit letterhead
+                  </button>
+                )}
+                {centers.length > 1 && c.role === 'admin' && (
                   <button
                     type="button"
                     className="icon-btn"
                     style={{ width: 30, height: 30, color: 'var(--brick)' }}
-                    onClick={() => {
-                      deleteCenter(c.id);
-                      addToast(`Removed ${c.name}.`, 'info');
-                    }}
+                    onClick={() => setDeletingCenter(c)}
                     title="Delete center"
                   >
                     <Trash2 size={13} />
@@ -215,26 +203,11 @@ const Settings = () => {
         })}
       </div>
 
+      <CenterMembers />
+
       {/* Section 2: Reporting */}
       <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)', marginBottom: 4 }}>Reporting</h2>
       <div style={{ marginBottom: 34 }}>
-        <Row
-          title="Report style"
-          desc="How detailed structured findings are written"
-          control={
-            <select
-              className="input"
-              style={{ width: 150, padding: '7px 10px', fontSize: 13.5 }}
-              value={settings.reportStyle}
-              onChange={(e) => updateSettings({ reportStyle: e.target.value })}
-            >
-              <option value="concise">Concise</option>
-              <option value="balanced">Balanced</option>
-              <option value="detailed">Detailed</option>
-            </select>
-          }
-        />
-
         <Row
           title="Dictation language"
           desc="Used for browser voice transcription"
@@ -247,6 +220,7 @@ const Settings = () => {
             >
               <option value="en-US">English (US)</option>
               <option value="en-IN">English (India)</option>
+              <option value="hi-IN">Hindi</option>
               <option value="en-GB">English (UK)</option>
             </select>
           }
@@ -300,56 +274,13 @@ const Settings = () => {
         />
       </div>
 
-      {/* Section 4: Privacy & Storage */}
-      <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)', marginBottom: 4 }}>Privacy &amp; storage</h2>
-      <div>
-        <Row
-          title="Save report history"
-          desc="Keep drafted reports in the sidebar so you can reopen them"
-          control={
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.saveHistory}
-              className={`toggle-switch ${settings.saveHistory ? 'on' : ''}`}
-              onClick={() => updateSettings({ saveHistory: !settings.saveHistory })}
-            />
-          }
-        />
-
-        <Row
-          title="Workspace storage"
-          desc={
-            health.mode === 'mongodb'
-              ? 'MongoDB + GridFS cloud storage is active'
-              : 'Local in-memory storage (resets when backend restarts)'
-          }
-          control={<span className="status-badge neutral">{health.mode === 'mongodb' ? 'Cloud DB' : 'Local'}</span>}
-        />
-
-        <Row
-          title="Delete all reports"
-          desc="Removes generated reports from your current session history"
-          control={
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              disabled={reports.length === 0 || health.mode === 'mongodb'}
-              onClick={() => setConfirmClear(true)}
-            >
-              Delete data
-            </button>
-          }
-        />
-      </div>
-
       {/* Edit / Add Diagnostic Center Modal */}
       {editingCenter && (
         <div className="modal-overlay" onClick={() => setEditingCenter(null)}>
           <div className="modal-card" style={{ maxWidth: 640, padding: 24 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <h3 style={{ fontSize: 18, fontWeight: 600 }}>
-                {centers.some((c) => c.id === editingCenter.id) ? 'Edit center letterhead' : 'Add diagnostic center'}
+                {editingCenter.id ? 'Edit center letterhead' : 'Add diagnostic center'}
               </h3>
               <button type="button" className="icon-btn" style={{ width: 30, height: 30, border: 'none' }} onClick={() => setEditingCenter(null)}>
                 <X size={16} />
@@ -508,20 +439,16 @@ const Settings = () => {
         </div>
       )}
 
-      {confirmClear && (
-        <div className="modal-overlay" onClick={() => setConfirmClear(false)}>
+      {deletingCenter && (
+        <div className="modal-overlay" onClick={() => setDeletingCenter(null)}>
           <div className="modal-card" style={{ maxWidth: 400, padding: 24 }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>Clear report history?</h3>
+            <h3 style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>Delete {deletingCenter.name}?</h3>
             <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 20 }}>
-              This deletes {reports.length} drafted report{reports.length === 1 ? '' : 's'} from memory.
+              This also deletes its templates and wording. A center that still has reports cannot be deleted.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setConfirmClear(false)}>
-                Cancel
-              </button>
-              <button type="button" className="btn btn-danger btn-sm" onClick={handleClearHistory} disabled={clearing}>
-                {clearing ? 'Clearing…' : 'Delete data'}
-              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDeletingCenter(null)}>Cancel</button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={handleDeleteCenter}>Delete center</button>
             </div>
           </div>
         </div>
