@@ -1,10 +1,13 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUp, Mic, MicOff, FileText } from 'lucide-react';
+import { ArrowUp, FileText } from 'lucide-react';
 import { useApp } from '../components/AppContext';
-import { useToast } from '../components/ToastContext';
-import { CLINICAL_PRESETS, formatRelativeTime } from '../data/clinicalPresets';
-import { getPatientName, getStage } from '../data/reportStatus';
+import DictateButton from '../components/DictateButton';
+import SetupSteps from '../components/SetupSteps';
+import WorkQueue from '../components/WorkQueue';
+import { CLINICAL_PRESETS } from '../data/clinicalPresets';
+import { joinPhrase, useDictation } from '../hooks/useDictation';
+import { useLeaveWarning } from '../hooks/useLeaveWarning';
 
 function getGreeting() {
   const hr = new Date().getHours();
@@ -15,92 +18,23 @@ function getGreeting() {
 
 const Home = () => {
   const navigate = useNavigate();
-  const { templates, formats, reports, summary, setPendingDraft, settings, updateSettings, user } = useApp();
-  const { addToast } = useToast();
+  const { templates, templatesLoading, formats, reports, summary, setPendingDraft, settings, updateSettings, unsaved, user } = useApp();
 
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(() => unsaved.read('new').notes || '');
   const [templateId, setTemplateId] = useState('');
   const format = formats.find((f) => f.key === settings.formatKey) || formats[0];
   const usable = templates.filter((t) => t.modality === 'ALL' || t.modality === format?.modality);
   const activeTemplateId = usable.some((t) => t._id === templateId) ? templateId : usable[0]?._id || 'default-template';
-  const [isListening, setIsListening] = useState(false);
-  const recognitionRef = useRef(null);
-  const listeningRef = useRef(false);
+  const addPhrase = useCallback((phrase) => setNote((prev) => joinPhrase(prev, phrase)), []);
+  const { isListening, interim, toggle, cut } = useDictation(settings.dictationLang, addPhrase);
 
-  const stopDictation = useCallback(() => {
-    listeningRef.current = false;
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // Ignore stop errors
-      }
-      recognitionRef.current = null;
-    }
-    setIsListening(false);
-  }, []);
-
-  useEffect(() => {
-    return () => stopDictation();
-  }, [stopDictation]);
-
-  const toggleDictation = () => {
-    if (listeningRef.current) {
-      stopDictation();
-      return;
-    }
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      addToast('Voice dictation requires Google Chrome or Edge.', 'error');
-      return;
-    }
-    const rec = new SpeechRecognition();
-    rec.continuous = true;
-    rec.interimResults = false;
-    rec.lang = settings.dictationLang || 'en-US';
-    rec.onstart = () => {
-      listeningRef.current = true;
-      setIsListening(true);
-    };
-    rec.onresult = (event) => {
-      let chunk = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) {
-          const phrase = event.results[i][0].transcript.trim();
-          if (phrase) {
-            const cap = phrase.charAt(0).toUpperCase() + phrase.slice(1);
-            chunk += (chunk ? ' ' : '') + (/[.!?]$/.test(cap) ? cap : `${cap}.`);
-          }
-        }
-      }
-      if (chunk) {
-        setNote((prev) => (prev.trimEnd() ? `${prev.trimEnd()} ${chunk}` : chunk));
-      }
-    };
-    rec.onerror = (e) => {
-      if (e.error !== 'no-speech' && e.error !== 'aborted') {
-        addToast(`Microphone error: ${e.error}`, 'error');
-      }
-      listeningRef.current = false;
-      setIsListening(false);
-    };
-    rec.onend = () => {
-      listeningRef.current = false;
-      setIsListening(false);
-    };
-    recognitionRef.current = rec;
-    try {
-      rec.start();
-    } catch {
-      addToast('Could not start microphone. Check browser permissions.', 'error');
-      setIsListening(false);
-    }
-  };
+  // The same unsent notes are shown here and under New report, also after a reload
+  useEffect(() => unsaved.write('new', { notes: note }), [unsaved, note]);
+  useLeaveWarning(Boolean(note.trim()));
 
   const handleSubmit = (overrideTranscript, formatKey = format?.key) => {
-    const text = (overrideTranscript ?? note).trim();
+    const text = (overrideTranscript ?? joinPhrase(note, cut())).trim();
     if (!text) return;
-    if (listeningRef.current) stopDictation();
     setPendingDraft({
       transcript: text,
       templateId: activeTemplateId,
@@ -116,7 +50,7 @@ const Home = () => {
   return (
     <div className="home animate-fade-in">
       <h1>{greeting}, {user.name}</h1>
-      <p>Speak or type your findings to start a report.</p>
+      <p>Speak or type your findings to start a report, or <Link to="/register">register a patient</Link> first.</p>
 
       <div className={`composer-box ${isListening ? 'recording' : ''}`}>
         <textarea
@@ -132,6 +66,7 @@ const Home = () => {
           }}
           placeholder="Patient name, age and sex, then your findings and impression"
         />
+        {interim && <p className="interim">{interim}</p>}
 
         <div
           style={{
@@ -143,24 +78,7 @@ const Home = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-            <button
-              type="button"
-              className={`chip-btn ${isListening ? 'recording' : ''}`}
-              onClick={toggleDictation}
-            >
-              {isListening ? (
-                <>
-                  <span className="ai-wave-bars" aria-hidden="true">
-                    <span /><span /><span /><span />
-                  </span>
-                  <MicOff size={14} /> Stop
-                </>
-              ) : (
-                <>
-                  <Mic size={14} /> Voice dictate
-                </>
-              )}
-            </button>
+            <DictateButton isListening={isListening} onClick={toggle} />
 
             <select
               aria-label="Study"
@@ -191,7 +109,7 @@ const Home = () => {
           <button
             type="button"
             className="btn-send"
-            disabled={!note.trim()}
+            disabled={!note.trim() && !interim}
             onClick={() => handleSubmit()}
             aria-label="Generate report"
             title="Generate report (Enter)"
@@ -201,10 +119,14 @@ const Home = () => {
         </div>
       </div>
 
+      {reports.length > 0 && <WorkQueue />}
+
       {summary && reports.length > 0 && (
         <nav className="work-strip" aria-label="Open work">
           {[
             ['urgent', 'Urgent, not informed'],
+            ['late', 'Late'],
+            ['registered', 'To report'],
             ['draft', 'Drafts'],
             ['review', 'Waiting for doctor'],
             ['final', 'Signed, to give'],
@@ -216,31 +138,9 @@ const Home = () => {
         </nav>
       )}
 
-      {reports.length > 0 && (
-        <section>
-          <div className="section-head">
-            <h2>Recent reports</h2>
-            <Link to="/reports">All reports</Link>
-          </div>
-          <div className="recent-rows">
-            {reports.slice(0, 5).map((report) => {
-              const stage = getStage(report.status);
-              return (
-                <Link key={report._id} to={`/studio?id=${report._id}`}>
-                  <strong>{getPatientName(report)}</strong>
-                  <span>
-                    {report.urgent && !report.informed_at && <span className="status-badge error" style={{ marginRight: 6 }}>Urgent</span>}
-                    <span className={`status-badge ${stage.badge}`}>{stage.label}</span>
-                  </span>
-                  <time dateTime={report.createdAt}>{formatRelativeTime(report.createdAt)}</time>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <SetupSteps />
 
-      <section>
+      {reports.length === 0 && !templatesLoading && <section>
         <div className="section-head"><h2>Try a sample case</h2></div>
         <div className="sample-list">
           {CLINICAL_PRESETS.map((preset) => (
@@ -250,7 +150,7 @@ const Home = () => {
             </button>
           ))}
         </div>
-      </section>
+      </section>}
     </div>
   );
 };
