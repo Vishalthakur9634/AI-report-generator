@@ -12,7 +12,7 @@ class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('Medra ErrorBoundary:', error, info);
+    console.error('Aarogya ErrorBoundary:', error, info);
   }
 
   render() {
@@ -33,7 +33,7 @@ class ErrorBoundary extends React.Component {
             <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>Something went wrong</h2>
             <p style={{ fontSize: 14, color: 'var(--ink-muted)', marginBottom: 18 }}>{this.state.errorMessage}</p>
             <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
-              <RotateCcw size={14} /> Reload Medra
+              <RotateCcw size={14} /> Reload Aarogya
             </button>
           </div>
         </div>
