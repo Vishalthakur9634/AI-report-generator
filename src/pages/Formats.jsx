@@ -43,6 +43,7 @@ const FormatEditor = ({ format }) => {
               value={section.normal}
               onChange={(e) => setSections(sections.map((s, n) => (n === i ? { ...s, normal: e.target.value } : s)))}
             />
+            {section.ask && <small style={{ color: 'var(--ink-muted)', fontSize: 13, fontWeight: 400 }}>“Rest normal” never fills this in. The doctor must say it each time.</small>}
           </label>
         ))}
         <label style={{ fontSize: 13, fontWeight: 500 }}>

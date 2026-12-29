@@ -1,10 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, apiBlob } from '../services/api';
+import { openUnsaved } from '../services/unsaved';
 import CenteredCard from './CenteredCard';
 
 const AppContext = createContext(null);
 
 const SETTINGS_KEY = 'medra_settings_v2';
+const EMPTY_QUEUE = { items: [], total: 0 };
 const DEFAULT_SETTINGS = {
   highlightSummary: true,
   dictationLang: 'en-IN',
@@ -41,11 +43,11 @@ const FirstCenter = ({ user, onCreate, onRetry, logout }) => {
   );
 };
 
-export function AppProvider({ user, logout, children }) {
+export function AppProvider({ user, updateUser, logout, children }) {
   const [health, setHealth] = useState({ status: 'checking', primary_model: 'openai/gpt-oss-120b', latencyMs: null });
   const [centers, setCenters] = useState(null); // null while loading
   const [centersError, setCentersError] = useState('');
-  const [centerData, setCenterData] = useState({ id: null, reports: [], templates: [], formats: [], summary: null });
+  const [centerData, setCenterData] = useState({ id: null, reports: [], templates: [], formats: [], summary: null, queue: EMPTY_QUEUE });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [pendingDraft, setPendingDraft] = useState(null);
@@ -67,6 +69,7 @@ export function AppProvider({ user, logout, children }) {
 
   // Requests always name the center they are for, so data cannot mix when switching
   const centerApi = useCallback((path, options) => api(path, { ...options, center: centerId }), [centerId]);
+  const unsaved = useMemo(() => openUnsaved(`${user.id}:${centerId}`), [user.id, centerId]);
   const centerBlob = useCallback((path, options) => apiBlob(path, { ...options, center: centerId }), [centerId]);
 
   const refreshCenters = useCallback(async () => {
@@ -108,7 +111,7 @@ export function AppProvider({ user, logout, children }) {
   }, [centerApi, centerId]);
 
   const refreshReports = useCallback(
-    () => Promise.all([refresh('reports'), refresh('summary', 'reports/summary')]),
+    () => Promise.all([refresh('reports'), refresh('summary', 'reports/summary'), refresh('queue', 'reports/queue')]),
     [refresh]
   );
   const refreshTemplates = useCallback(() => refresh('templates'), [refresh]);
@@ -125,10 +128,10 @@ export function AppProvider({ user, logout, children }) {
   useEffect(() => {
     if (!centerId) return undefined;
     let current = true;
-    const load = (name) => centerApi(`/${name}`).catch(() => []);
-    Promise.all([load('reports'), load('templates'), load('formats'), centerApi('/reports/summary').catch(() => null)])
-      .then(([reports, templates, formats, summary]) => {
-        if (current) setCenterData({ id: centerId, reports, templates, formats, summary });
+    const load = (path, fallback = []) => centerApi(`/${path}`).catch(() => fallback);
+    Promise.all([load('reports'), load('templates'), load('formats'), load('reports/summary', null), load('reports/queue', EMPTY_QUEUE)])
+      .then(([reports, templates, formats, summary, queue]) => {
+        if (current) setCenterData({ id: centerId, reports, templates, formats, summary, queue });
       });
     return () => { current = false; };
   }, [centerApi, centerId]);
@@ -142,10 +145,12 @@ export function AppProvider({ user, logout, children }) {
   const isLoaded = centerData.id === centerId;
   const value = useMemo(() => ({
     user,
+    updateUser,
     logout,
     health,
     reports: isLoaded ? centerData.reports : [],
     summary: isLoaded ? centerData.summary : null,
+    queue: isLoaded ? centerData.queue : EMPTY_QUEUE,
     templates: isLoaded ? centerData.templates : [],
     formats: isLoaded ? centerData.formats : [],
     templatesLoading: !isLoaded,
@@ -157,18 +162,20 @@ export function AppProvider({ user, logout, children }) {
     activeCenter,
     isAdmin: activeCenter?.role === 'admin',
     canSign: ['admin', 'doctor'].includes(activeCenter?.role),
+    refreshCenters,
     saveCenter,
     deleteCenter,
     pendingDraft,
     setPendingDraft,
     centerApi,
     centerBlob,
+    unsaved,
     refreshHealth,
     refreshTemplates,
     refreshReports,
     refreshFormats,
-  }), [user, logout, health, isLoaded, centerData, mobileMenuOpen, settings, updateSettings, centers, activeCenter,
-    saveCenter, deleteCenter, pendingDraft, centerApi, centerBlob, refreshHealth, refreshTemplates, refreshReports, refreshFormats]);
+  }), [user, updateUser, logout, health, isLoaded, centerData, mobileMenuOpen, settings, updateSettings, centers, activeCenter,
+    refreshCenters, saveCenter, deleteCenter, pendingDraft, centerApi, centerBlob, unsaved, refreshHealth, refreshTemplates, refreshReports, refreshFormats]);
 
   if (!centers) {
     return (

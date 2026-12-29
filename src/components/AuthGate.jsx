@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { LOGOUT_EVENT, api, getToken, setToken } from '../services/api';
+import { clearUnsaved, hasUnsaved } from '../services/unsaved';
 import { AppProvider } from './AppContext';
 import CenteredCard from './CenteredCard';
 
@@ -61,14 +62,17 @@ const AuthGate = ({ children }) => {
   const [notice, setNotice] = useState('');
 
   const logout = useCallback(() => {
+    if (hasUnsaved() && !window.confirm('Some notes or changes are not saved yet. Log out and lose them?')) return;
+    clearUnsaved(); // no patient data stays in the browser
     setToken(null);
     setUser(null);
   }, []);
 
   useEffect(() => {
     const onExpired = () => {
-      logout();
-      setNotice('Please log in again.');
+      setToken(null);
+      setUser(null);
+      setNotice(hasUnsaved() ? 'Please log in again. Your unsaved work is kept.' : 'Please log in again.');
     };
     window.addEventListener(LOGOUT_EVENT, onExpired);
     if (getToken()) {
@@ -78,11 +82,11 @@ const AuthGate = ({ children }) => {
         .finally(() => setChecking(false));
     }
     return () => window.removeEventListener(LOGOUT_EVENT, onExpired);
-  }, [logout]);
+  }, []);
 
   if (checking) return <CenteredCard title="Loading…" text="Checking your login." />;
-  if (!user) return <LoginForm notice={notice} onLogin={(next) => { setNotice(''); setUser(next); }} />;
-  return <AppProvider key={user.id} user={user} logout={logout}>{children}</AppProvider>;
+  if (!user) return <LoginForm notice={notice} onLogin={(next) => { setNotice(''); clearUnsaved(next.id); setUser(next); }} />;
+  return <AppProvider key={user.id} user={user} updateUser={setUser} logout={logout}>{children}</AppProvider>;
 };
 
 export default AuthGate;

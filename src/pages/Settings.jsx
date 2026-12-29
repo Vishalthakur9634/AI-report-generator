@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { RefreshCw, Plus, Trash2, Check, X } from 'lucide-react';
 import { useApp } from '../components/AppContext';
 import CenterMembers from '../components/CenterMembers';
+import DoctorDetails from '../components/DoctorDetails';
+import Field from '../components/Field';
 import PageHeader from '../components/PageHeader';
 import { useToast } from '../components/ToastContext';
 
@@ -47,6 +49,9 @@ function blankCenter() {
     pcpndtHindi: '',
     showPcpndt: true,
     showVerifyQr: true,
+    pcpndtNumber: '',
+    targetHours: 24,
+    emergencyHours: 1,
     doctors: [
       { name: 'DR. CONSULTANT NAME', signature: 'Consultant', font: '"Caveat", cursive', credentials: 'M.D. (Radiology)' },
     ],
@@ -60,6 +65,7 @@ const Settings = () => {
     updateSettings,
     centers,
     activeCenter,
+    canSign,
     saveCenter,
     deleteCenter,
     refreshHealth,
@@ -201,6 +207,14 @@ const Settings = () => {
           );
         })}
       </div>
+
+      {canSign && (
+        <section style={{ marginBottom: 34 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Your details as a doctor</h2>
+          <p style={{ fontSize: 13.5, color: 'var(--ink-muted)', marginBottom: 12 }}>Printed under every report you sign. You cannot sign without them.</p>
+          <DoctorDetails />
+        </section>
+      )}
 
       <CenterMembers />
 
@@ -369,6 +383,12 @@ const Settings = () => {
                   <label style={{ display: 'block', fontSize: 12.5, fontWeight: 500, marginBottom: 4 }}>Footer strip</label>
                   <input type="color" className="input" style={{ padding: 4, height: 38 }} value={editingCenter.stripColor} onChange={(e) => setEditingCenter({ ...editingCenter, stripColor: e.target.value })} />
                 </div>
+              </div>
+
+              <div className="form-grid">
+                <Field label="PCPNDT registration number" hint="Printed on Form F. Needed for scans of pregnant women." maxLength={60} value={editingCenter.pcpndtNumber || ''} onChange={(e) => setEditingCenter({ ...editingCenter, pcpndtNumber: e.target.value })} />
+                <Field label="Sign reports within (hours)" type="number" min={1} max={168} value={editingCenter.targetHours ?? 24} onChange={(e) => setEditingCenter({ ...editingCenter, targetHours: e.target.value })} />
+                <Field label="Sign emergencies within (hours)" type="number" min={1} max={168} value={editingCenter.emergencyHours ?? 1} onChange={(e) => setEditingCenter({ ...editingCenter, emergencyHours: e.target.value })} />
               </div>
 
               <div>
