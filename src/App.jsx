@@ -9,6 +9,7 @@ import Reports from './pages/Reports';
 import ReportStudio from './pages/ReportStudio';
 import TemplateManager from './pages/TemplateManager';
 import Formats from './pages/Formats';
+import Insights from './pages/Insights';
 import Register from './pages/Register';
 import Settings from './pages/Settings';
 import SharedReport from './pages/SharedReport';
@@ -27,6 +28,7 @@ const Workspace = () => (
     <Routes>
       <Route path="/" element={<MainLayout><Home /></MainLayout>} />
       <Route path="/register" element={<MainLayout><Register /></MainLayout>} />
+      <Route path="/insights" element={<MainLayout><Insights /></MainLayout>} />
       <Route path="/reports" element={<MainLayout><Reports /></MainLayout>} />
       <Route path="/studio" element={<MainLayout><ReportStudio /></MainLayout>} />
       <Route path="/create-report" element={<Navigate to="/studio" replace />} />

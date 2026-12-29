@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { label: 'Home', path: '/', icon: Home, end: true },
   { label: 'Register patient', path: '/register', icon: UserPlus, end: false },
   { label: 'Reports', path: '/reports', icon: FileText, end: false },
+  { label: 'Insights', path: '/insights', icon: BarChart3, end: false, forDoctors: true },
   { label: 'Templates', path: '/templates', icon: FolderOpen, end: false },
   { label: 'Normal wording', path: '/formats', icon: ListChecks, end: false },
   { label: 'Settings', path: '/settings', icon: Settings, end: false },
