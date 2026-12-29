@@ -461,7 +461,7 @@ const ReportStudio = () => {
               </button>}
               <button
                 type="button"
-                className={`btn btn-sm ${panelMode === 'json' ? 'btn-primary' : 'btn-secondary'}`}
+                className={`btn btn-sm ${panelMode === 'json' ? 'btn-primary' : 'btn-ghost'}`}
                 onClick={() => setPanelMode((m) => (m === 'json' ? 'summary' : 'json'))}
               >
                 <Code2 size={13} /> JSON
@@ -481,14 +481,14 @@ const ReportStudio = () => {
             )}
             {!result && !isGenerating && !submittedNote && !isOpening && (
               <div style={{ paddingTop: 'clamp(28px, 10vh, 72px)' }}>
-                <h2 style={{ fontSize: 30, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>
+                <h2 style={{ fontSize: 26, fontWeight: 600, color: 'var(--ink)', marginBottom: 8 }}>
                   Start a clinical report
                 </h2>
                 <p style={{ fontSize: 14.5, color: 'var(--ink-muted)', marginBottom: 20, lineHeight: 1.55 }}>
-                  Type shorthand findings or dictate below. Aarogya formats the full report and highlights key impressions alongside your letterhead on the right.
+                  Type or dictate your findings below. The full report appears on your letterhead, ready to check.
                 </p>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="sample-list">
                   {CLINICAL_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -497,31 +497,9 @@ const ReportStudio = () => {
                         updateSettings({ formatKey: 'usg-abdomen' });
                         generateReport(preset.transcript, null, 'usg-abdomen');
                       }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        padding: '12px 14px',
-                        borderRadius: 'var(--radius-panel)',
-                        border: '1px solid var(--line)',
-                        background: 'var(--white)',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        transition: 'background 0.15s ease',
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'var(--mist)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'var(--white)';
-                      }}
                     >
-                      <div>
-                        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>{preset.label}</div>
-                        <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>{preset.summary}</div>
-                      </div>
-                      <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--brand)' }}>Use sample</span>
+                      <strong>{preset.label}</strong>
+                      <small>{preset.summary}</small>
                     </button>
                   ))}
                 </div>
@@ -630,7 +608,7 @@ const ReportStudio = () => {
                   <UrgentNotice key={result._id} report={result} busy={isUpdatingDocx || isDirty} onChange={updateReport} />
                 )}
                 {result.return_note && (
-                  <div className="callout-error"><strong>The doctor asked for a change:</strong> {result.return_note}</div>
+                  <div className="callout-warn"><strong>The doctor asked for a change:</strong> {result.return_note}</div>
                 )}
 
                 {/* Natural AI Lead Summary with warm yellow marker citations */}
@@ -696,38 +674,27 @@ const ReportStudio = () => {
 
                 {/* MODE 1: Structured Report Card */}
                 {panelMode === 'summary' && (
-                  <div
-                    style={{
-                      border: '1px solid var(--line)',
-                      borderRadius: 12,
-                      padding: '20px 22px',
-                      background: 'var(--white)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingBottom: 10, borderBottom: '1px solid var(--line)' }}>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>
-                        Structured findings
-                      </span>
-                      <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                  <div className="panel" style={{ padding: '18px 20px 20px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 14 }}>
+                      <h2 style={{ fontSize: 14.5, fontWeight: 600 }}>Structured findings</h2>
+                      <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
                         {currentData.age || '—'} · {currentData.sex || '—'}
                       </span>
                     </div>
-
-                    {Object.entries(currentData)
-                      .filter(([k, v]) => !DEMO_KEYS.includes(k) && k !== 'impression' && v)
-                      .map(([k, v]) => {
-                        const cleaned = String(v).trim().replace(/^(?:is|are)\s+/i, '');
-                        const pretty = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : '';
-                        return (
-                          <div key={k} style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--ink)' }}>
-                            <strong style={{ fontWeight: 600 }}>{getLabel(k)}:</strong>{' '}
-                            <span style={{ color: 'var(--ink-secondary)' }}>{pretty}</span>
-                          </div>
-                        );
-                      })}
+                    <dl className="findings">
+                      {Object.entries(currentData)
+                        .filter(([k, v]) => !DEMO_KEYS.includes(k) && k !== 'impression' && v)
+                        .map(([k, v]) => {
+                          const cleaned = String(v).trim().replace(/^(?:is|are)\s+/i, '');
+                          const pretty = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : '';
+                          return (
+                            <React.Fragment key={k}>
+                              <dt>{getLabel(k)}</dt>
+                              <dd className={needsReview.includes(k) ? 'missing' : undefined}>{pretty}</dd>
+                            </React.Fragment>
+                          );
+                        })}
+                    </dl>
                   </div>
                 )}
 
@@ -913,17 +880,17 @@ const ReportStudio = () => {
                     </button>
                   )}
                   {!result.urgent && (
-                    <button type="button" className="btn btn-secondary btn-sm" disabled={isDirty || isUpdatingDocx} onClick={() => updateReport('/urgent', { urgent: true }, 'Marked as urgent.')}>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={isDirty || isUpdatingDocx} onClick={() => updateReport('/urgent', { urgent: true }, 'Marked as urgent.')}>
                       <Siren size={14} /> Mark urgent
                     </button>
                   )}
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={isDirty} onClick={handleDownload}>
+                  <button type="button" className="btn btn-ghost btn-sm" disabled={isDirty} onClick={handleDownload}>
                     <Download size={14} /> Download .DOCX
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
                     <Printer size={14} /> Print / PDF
                   </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={handleCopyText}>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={handleCopyText}>
                     <Copy size={14} /> Copy text
                   </button>
                 </div>
@@ -1023,7 +990,7 @@ const ReportStudio = () => {
               </div>
             </div>
 
-            <div style={{ textAlign: 'center', fontSize: 11.5, color: 'var(--ink-subtle)', marginTop: 8 }}>
+            <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--ink-subtle)', marginTop: 8 }}>
               Aarogya can make mistakes. Always review clinical findings before signing the final report.
             </div>
           </div>

@@ -26,7 +26,7 @@ const FormatEditor = ({ format }) => {
 
   return (
     <div>
-      <div className={format.approved_by ? 'callout-info' : 'callout-error'} style={{ marginBottom: 18, fontSize: 13.5 }}>
+      <div className={format.approved_by ? 'callout-info' : 'callout-warn'} style={{ marginBottom: 18, fontSize: 13.5 }}>
         {format.approved_by
           ? `Approved by ${format.approved_by} on ${new Date(format.approved_at).toLocaleDateString('en-GB')}.`
           : 'This is sample wording. A doctor should check it before it is used for real patients.'}
@@ -79,7 +79,7 @@ const Formats = () => {
         title="Normal wording"
         text={`When a doctor says an organ, or “the rest”, is normal, ${activeCenter.name} reports use this exact text.`}
       />
-      <div className="page-body" style={{ maxWidth: 860 }}>
+      <div className="page-body">
       {format && (
         <>
           <select className="input" aria-label="Study" style={{ marginBottom: 18 }} value={format.key} onChange={(e) => setSelected(e.target.value)}>

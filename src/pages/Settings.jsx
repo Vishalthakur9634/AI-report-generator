@@ -101,7 +101,7 @@ const Settings = () => {
   return (
     <div className="animate-fade-in">
       <PageHeader title="Settings" text="Manage your diagnostic centers, their letterheads and the people who use them." />
-      <div className="page-body" style={{ maxWidth: 860 }}>
+      <div className="page-body">
       {/* Section 1: Diagnostic Centers & A4 Letterhead */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 10 }}>
         <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink)' }}>Diagnostic centers</h2>
@@ -154,7 +154,7 @@ const Settings = () => {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--ink)' }}>{c.name}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                    {c.tagline || 'Diagnostic Center'} · {c.doctors?.length || 0} signatory doctors
+                    {c.tagline || 'Diagnostic Center'} · {c.doctors?.length || 0} signatory {c.doctors?.length === 1 ? 'doctor' : 'doctors'}
                   </div>
                 </div>
               </div>
@@ -252,7 +252,7 @@ const Settings = () => {
           }
           control={
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className={`status-badge ${health.status === 'online' ? 'ready' : 'error'}`}>
+              <span className={`status-badge ${health.status === 'online' ? 'done' : 'error'}`}>
                 <span className={`status-dot ${health.status}`} />
                 {health.status === 'online' ? 'Ready' : 'Offline'}
               </span>
