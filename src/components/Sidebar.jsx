@@ -43,7 +43,7 @@ const Sidebar = () => {
         </button>
 
         <button type="button" className="brand-btn" onClick={() => navigate('/')} aria-label="Aarogya home">
-          <Logo size={28} fontSize={19} />
+          <Logo size={26} fontSize={19} />
         </button>
 
         <button
@@ -64,7 +64,7 @@ const Sidebar = () => {
 
       <aside className={`app-sidebar no-print ${mobileMenuOpen ? 'open' : ''}`}>
         {/* Brand Row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 6px 18px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '2px 8px 18px' }}>
           <button
             type="button"
             className="brand-btn"
@@ -74,7 +74,7 @@ const Sidebar = () => {
               close();
             }}
           >
-            <Logo size={34} fontSize={22} />
+            <Logo size={28} fontSize={20} />
           </button>
 
           {mobileMenuOpen && (
@@ -122,80 +122,35 @@ const Sidebar = () => {
         </nav>
 
         {/* Recent Reports */}
-        <div style={{ marginTop: 26, flex: 1, overflowY: 'auto', minHeight: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--night-muted)', padding: '0 10px 8px' }}>
-            Recent
-          </div>
-
-          {reports.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--night-muted)', padding: '2px 10px', lineHeight: 1.5 }}>
-              Reports you generate will appear here.
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              {reports.slice(0, 10).map((report) => {
-                const isSelected = location.pathname === '/studio' && activeReportId === report._id;
-                return (
-                  <button
-                    key={report._id}
-                    type="button"
-                    className={`recent-item-btn ${isSelected ? 'active' : ''}`}
-                    onClick={() => {
-                      navigate(`/studio?id=${report._id}`);
-                      close();
-                    }}
-                  >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {getPatientName(report)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+        <div className="sidebar-recent">
+          <h2>Recent</h2>
+          {reports.length === 0 && <p>Reports you generate will appear here.</p>}
+          {reports.slice(0, 10).map((report) => (
+            <button
+              key={report._id}
+              type="button"
+              className={`recent-item-btn ${location.pathname === '/studio' && activeReportId === report._id ? 'active' : ''}`}
+              onClick={() => {
+                navigate(`/studio?id=${report._id}`);
+                close();
+              }}
+            >
+              {getPatientName(report)}
+            </button>
+          ))}
         </div>
 
         {/* User Footer */}
-        <div
-          style={{
-            marginTop: 12,
-            paddingTop: 14,
-            borderTop: '1px solid var(--night-line)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            paddingLeft: 4,
-            paddingRight: 4,
-          }}
-        >
-          <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: '50%',
-              background: 'var(--marker)',
-              color: 'var(--night)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 12.5,
-              fontWeight: 700,
-              flexShrink: 0,
-            }}
-          >
-            {(activeCenter?.shortCode || 'DC').slice(0, 2).toUpperCase()}
-          </div>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--white)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {activeCenter?.name || 'Diagnostic Center'}
-            </div>
-            <div style={{ fontSize: 12.5, color: 'var(--night-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
+        <div className="sidebar-user">
+          <div>
+            <strong>{activeCenter?.name || 'Diagnostic Center'}</strong>
+            <small>
               <span className={`status-dot ${health.status}`} />
               {health.status === 'offline' ? 'Server offline' : user.name}
-            </div>
+            </small>
           </div>
           <button type="button" className="icon-btn" style={{ width: 30, height: 30 }} onClick={logout} title="Log out" aria-label="Log out">
-            <LogOut size={14} />
+            <LogOut size={15} />
           </button>
         </div>
       </aside>
