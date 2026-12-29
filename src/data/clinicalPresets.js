@@ -40,6 +40,8 @@ export const TAG_LABELS = {
   kidneys_finding: 'Both Kidneys',
   urinary_bladder_finding: 'Urinary Bladder',
   prostate_finding: 'Prostate',
+  uterus_finding: 'Uterus',
+  ovaries_finding: 'Ovaries',
   additional_finding: 'Additional Findings',
   impression: 'Impression',
   findings: 'Findings',

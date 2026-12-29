@@ -18,12 +18,15 @@ import {
   Loader2,
   AlertCircle,
   Check,
+  PenLine,
+  RotateCcw,
   X,
 } from 'lucide-react';
-import { API_URL } from '../services/api';
+import { saveBlob } from '../services/api';
 import { useApp } from '../components/AppContext';
 import { useToast } from '../components/ToastContext';
 import { CLINICAL_PRESETS, formatTagLabel } from '../data/clinicalPresets';
+import DocxPreview from '../components/DocxPreview';
 import ReportDocumentPreview from '../components/ReportDocumentPreview';
 
 const DEMO_KEYS = ['patient_id', 'patient_name', 'age', 'sex', 'ref_by', 'reg_date', 'report_date'];
@@ -35,38 +38,36 @@ const AI_STEPS = [
   'Preparing DOCX letterhead…',
 ];
 
-const SAMPLE_PREVIEW = {
-  patient_id: 'UHID-—',
+/** What an empty report looks like for the chosen study. */
+const createSample = (format) => ({
+  patient_id: '—',
   patient_name: 'Patient Name',
   age: '—',
   sex: '—',
   ref_by: 'Referring Clinician',
   reg_date: 'DD/MM/YYYY',
   report_date: 'DD/MM/YYYY',
-  liver_finding: 'normal in size, shape, and echotexture. No focal lesion seen.',
-  gallbladder_finding: 'well distended with normal wall thickness. No calculus seen.',
-  pancreas_finding: 'normal in size and echotexture.',
-  spleen_finding: 'normal in size and echotexture.',
-  kidneys_finding: 'normal in size, shape, and corticomedullary differentiation.',
-  urinary_bladder_finding: 'adequately distended with normal wall thickness.',
-  prostate_finding: 'Normal in size and echotexture.',
-  additional_finding: 'No free fluid seen in the peritoneal cavity.',
-  impression: ['Template preview — enter notes on the left to draft a live report.'],
-};
+  ...Object.fromEntries((format?.sections || []).map((s) => [s.key, s.normal])),
+  impression: ['Template preview — enter notes on the left to draft a report.'],
+});
 
 const ReportStudio = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     health,
     templates,
+    formats,
     reports,
     refreshReports,
     settings,
     updateSettings,
     centers,
     activeCenter,
+    canSign,
     pendingDraft,
     setPendingDraft,
+    centerApi,
+    centerBlob,
   } = useApp();
   const { addToast } = useToast();
 
@@ -88,6 +89,7 @@ const ReportStudio = () => {
   const [fitZoom, setFitZoom] = useState(0.68);
   const [error, setError] = useState('');
   const [showRateLimit, setShowRateLimit] = useState(false);
+  const [showSign, setShowSign] = useState(false);
 
   const recognitionRef = useRef(null);
   const listeningRef = useRef(false);
@@ -96,6 +98,8 @@ const ReportStudio = () => {
   const handledDraftTsRef = useRef(null);
 
   const zoom = manualZoom ?? fitZoom;
+  const reportId = result?.report_id;
+  const savedVersion = result?.events?.length;
 
   // Automatically calculate crisp fit-to-width zoom for true 794px A4 sheet
   useEffect(() => {
@@ -117,16 +121,12 @@ const ReportStudio = () => {
     return () => window.removeEventListener('resize', compute);
   }, []);
 
-  const selectedTemplate = useMemo(
-    () => templates.find((t) => t._id === selectedTemplateId) || templates[0] || null,
-    [templates, selectedTemplateId]
+  const selectedFormat = formats.find((f) => f.key === settings.formatKey) || formats[0] || null;
+  const usableTemplates = useMemo(
+    () => templates.filter((t) => t.modality === 'ALL' || t.modality === selectedFormat?.modality),
+    [templates, selectedFormat]
   );
-
-  useEffect(() => {
-    if (!selectedTemplateId && templates.length > 0) {
-      setSelectedTemplateId(templates[0]._id);
-    }
-  }, [templates, selectedTemplateId]);
+  const selectedTemplate = usableTemplates.find((t) => t._id === selectedTemplateId) || usableTemplates[0] || null;
 
   const stopDictation = useCallback(() => {
     listeningRef.current = false;
@@ -215,9 +215,9 @@ const ReportStudio = () => {
   }, [isGenerating]);
 
   const generateReport = useCallback(
-    async (rawText, tplId) => {
+    async (rawText, tplId, fmtKey) => {
       const text = (rawText || '').trim();
-      const targetTplId = tplId || selectedTemplate?._id || 'default-template';
+      const targetTplId = tplId === null ? 'default-template' : tplId || selectedTemplate?._id || 'default-template';
       if (!text) return;
 
       if (listeningRef.current) stopDictation();
@@ -235,33 +235,23 @@ const ReportStudio = () => {
       setTimeout(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
 
       try {
-        const res = await fetch(`${API_URL}/reports/generate`, {
+        const data = await centerApi('/reports/generate', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            template_id: targetTplId,
-            transcript: text,
-          }),
+          body: { template_id: targetTplId, format_key: fmtKey || selectedFormat?.key, transcript: text },
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          if (res.status === 429 || data.detail === 'GROQ_RATE_LIMIT_EXCEEDED') {
-            setShowRateLimit(true);
-            return;
-          }
-          throw new Error(data.detail || `Generation failed (HTTP ${res.status})`);
-        }
         setResult(data);
         setEditableData(data.preview_data);
         refreshReports();
       } catch (err) {
-        setError(err.message || 'Could not reach the backend server.');
-        addToast(err.message || 'Generation failed', 'error');
+        setComposerText(text); // keep the notes, so nothing has to be dictated again
+        setSubmittedNote('');
+        if (err.status === 429) setShowRateLimit(true);
+        else setError(err.message);
       } finally {
         setIsGenerating(false);
       }
     },
-    [selectedTemplate, stopDictation, refreshReports, addToast]
+    [selectedTemplate, selectedFormat, stopDictation, refreshReports, centerApi]
   );
 
   // Consume pendingDraft from Home or "+ New report" button (guarded against StrictMode double-fire)
@@ -282,12 +272,13 @@ const ReportStudio = () => {
       return;
     }
     if (draft.templateId) setSelectedTemplateId(draft.templateId);
+    if (draft.formatKey) updateSettings({ formatKey: draft.formatKey });
     if (draft.autoGenerate && draft.transcript) {
-      generateReport(draft.transcript, draft.templateId);
+      generateReport(draft.transcript, draft.templateId, draft.formatKey);
     } else if (draft.transcript) {
       setComposerText(draft.transcript);
     }
-  }, [pendingDraft, setPendingDraft, generateReport]);
+  }, [pendingDraft, setPendingDraft, generateReport, updateSettings]);
 
   // Load existing report from ?id=...
   useEffect(() => {
@@ -295,16 +286,7 @@ const ReportStudio = () => {
     if (!id || reports.length === 0) return;
     const match = reports.find((r) => r._id === id);
     if (match) {
-      setResult({
-        report_id: match._id,
-        file_id: match.file_id,
-        filename: match.filename,
-        model: match.model || health.primary_model,
-        latency_ms: match.latency_ms,
-        modality: match.modality,
-        template_name: match.template_name,
-        preview_data: match.preview_data,
-      });
+      setResult(match);
       setEditableData(match.preview_data);
       setSubmittedNote('');
       setIsDirty(false);
@@ -314,32 +296,20 @@ const ReportStudio = () => {
       next.delete('id');
       setSearchParams(next, { replace: true });
     }
-  }, [searchParams, reports, health.primary_model, setSearchParams]);
+  }, [searchParams, reports, setSearchParams]);
 
-  const handleSaveEdits = async () => {
-    if (!result || !editableData) return;
+  /** Sends a change to the server and shows the report it returns. */
+  const updateReport = async (path, options, message) => {
     setIsUpdatingDocx(true);
     try {
-      const res = await fetch(`${API_URL}/reports/render`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          template_id: selectedTemplate?._id,
-          report_id: result.report_id,
-          preview_data: editableData,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Could not update DOCX.');
-      setResult((prev) => ({
-        ...prev,
-        file_id: data.file_id,
-        filename: data.filename,
-        preview_data: editableData,
-      }));
+      const data = await centerApi(`/reports/${result.report_id}${path}`, options);
+      setResult(data);
+      setEditableData(data.preview_data);
       setIsDirty(false);
+      setShowSign(false);
+      setPanelMode('summary');
       refreshReports();
-      addToast('Report updated. Download reflects your edits.', 'success');
+      addToast(message, 'success');
     } catch (err) {
       addToast(err.message, 'error');
     } finally {
@@ -347,31 +317,25 @@ const ReportStudio = () => {
     }
   };
 
+  const handleSaveEdits = () =>
+    updateReport('', { method: 'PUT', body: { preview_data: editableData } }, 'Report saved.');
+  const handleSign = () =>
+    updateReport('/sign', { method: 'POST', body: { confirm_warnings: true } }, 'Report signed.');
+  const handleReopen = () => updateReport('/reopen', { method: 'POST' }, 'Report reopened as a draft.');
+
   const handleDownload = async () => {
-    if (!result?.file_id) {
-      addToast('File expired. Click Edit fields and Save to rebuild the DOCX.', 'error');
-      return;
-    }
     try {
-      const res = await fetch(`${API_URL}/reports/download/${result.file_id}`);
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || 'Download failed.');
-      }
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = result.filename || `Report_${result.report_id || 'filled'}.docx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-      addToast(`Downloaded ${result.filename || 'report.docx'}`, 'success');
+      saveBlob(await centerBlob(`/reports/${result.report_id}/download`), result.filename);
+      addToast(`Downloaded ${result.filename}`, 'success');
     } catch (err) {
       addToast(err.message, 'error');
     }
   };
+
+  const loadDocx = useCallback(() => {
+    void savedVersion; // load again after every saved change
+    return centerBlob(`/reports/${reportId}/download`);
+  }, [centerBlob, reportId, savedVersion]);
 
   const handleCopyText = async () => {
     const src = editableData || result?.preview_data;
@@ -416,6 +380,12 @@ const ReportStudio = () => {
 
   const currentData = editableData || result?.preview_data;
   const impressions = Array.isArray(currentData?.impression) ? currentData.impression : [];
+  const needsReview = result?.needs_review || [];
+  const warnings = result?.warnings || [];
+  const isFinal = result?.status === 'final';
+  const labels = Object.fromEntries((result?.sections || []).map((s) => [s.key, s.label]));
+  const getLabel = (key) => labels[key] || formatTagLabel(key);
+  const usesUploadedTemplate = Boolean(result?.template_id && result.template_id !== 'default-template');
   const docTitle = result?.filename || `${selectedTemplate?.name || 'Template'}.docx`;
   const modelShort = (result?.model || health.primary_model || 'gpt-oss-120b').split('/').pop();
   const headerTitle =
@@ -446,18 +416,20 @@ const ReportStudio = () => {
             <h1 style={{ fontSize: 15.5, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {headerTitle}
             </h1>
-            {result && <span className="status-badge ready">Ready</span>}
+            {result && (
+              <span className={`status-badge ${isFinal ? 'ready' : 'neutral'}`}>{isFinal ? 'Signed' : 'Draft'}</span>
+            )}
           </div>
 
           {result && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <button
+              {!isFinal && <button
                 type="button"
                 className={`btn btn-sm ${panelMode === 'edit' ? 'btn-primary' : 'btn-secondary'}`}
                 onClick={() => setPanelMode((m) => (m === 'edit' ? 'summary' : 'edit'))}
               >
                 <Edit3 size={13} /> Edit
-              </button>
+              </button>}
               <button
                 type="button"
                 className={`btn btn-sm ${panelMode === 'json' ? 'btn-primary' : 'btn-secondary'}`}
@@ -487,7 +459,10 @@ const ReportStudio = () => {
                     <button
                       key={preset.id}
                       type="button"
-                      onClick={() => generateReport(preset.transcript, selectedTemplate?._id)}
+                      onClick={() => {
+                        updateSettings({ formatKey: 'usg-abdomen' });
+                        generateReport(preset.transcript, null, 'usg-abdomen');
+                      }}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -637,11 +612,38 @@ const ReportStudio = () => {
                   )}
                 </div>
 
+                {/* Fields the notes did not cover: never presented as normal */}
+                {needsReview.length > 0 && (
+                  <div className="callout-error" role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                    <AlertCircle size={17} color="var(--brick)" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      <strong style={{ color: 'var(--brick)' }}>Review before signing.</strong>{' '}
+                      The notes do not cover: {needsReview.map(getLabel).join(', ')}. Click Edit to complete
+                      these fields, then save.
+                    </div>
+                  </div>
+                )}
+
+                {warnings.length > 0 && !isFinal && (
+                  <div className="callout-error" role="alert">
+                    <strong style={{ color: 'var(--brick)' }}>Check against the dictation:</strong>
+                    <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                      {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                    </ul>
+                  </div>
+                )}
+
+                {isFinal && (
+                  <div className="callout-info">
+                    Signed by <strong>{result.signed_by}</strong> on {new Date(result.signed_at).toLocaleString('en-GB')}.
+                  </div>
+                )}
+
                 {/* Source Pill (exact Nira page 3 style) */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <span className="source-pill">
                     <FileText size={13} color="var(--ink-muted)" />
-                    {result.template_name || 'Veridian Diagnostics USG'}, {Object.keys(currentData).length} tags
+                    {result.format_name} · {result.template_name}
                   </span>
                   <span className="source-pill mono" style={{ fontSize: 11.5 }}>
                     {modelShort}
@@ -678,7 +680,7 @@ const ReportStudio = () => {
                         const pretty = cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : '';
                         return (
                           <div key={k} style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--ink)' }}>
-                            <strong style={{ fontWeight: 600 }}>{formatTagLabel(k)}:</strong>{' '}
+                            <strong style={{ fontWeight: 600 }}>{getLabel(k)}:</strong>{' '}
                             <span style={{ color: 'var(--ink-secondary)' }}>{pretty}</span>
                           </div>
                         );
@@ -708,7 +710,7 @@ const ReportStudio = () => {
                         onClick={handleSaveEdits}
                       >
                         {isUpdatingDocx ? <Loader2 size={13} className="spin-slow" /> : <Save size={13} />}
-                        Save &amp; update .DOCX
+                        Save changes
                       </button>
                     </div>
 
@@ -733,7 +735,7 @@ const ReportStudio = () => {
                       .map((key) => (
                         <div key={key}>
                           <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-muted)', marginBottom: 4 }}>
-                            <span>{formatTagLabel(key)}</span>
+                            <span>{getLabel(key)}</span>
                             <span className="mono" style={{ fontSize: 11 }}>{`{${key}}`}</span>
                           </label>
                           <textarea
@@ -821,9 +823,31 @@ const ReportStudio = () => {
                   </div>
                 )}
 
+                {isDirty && (
+                  <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                    You have unsaved changes. Save them before you sign or download.
+                  </div>
+                )}
+
                 {/* Action Button Row (Exact Nira Page 3 style) */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingTop: 2 }}>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={handleDownload}>
+                  {canSign && !isFinal && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      disabled={needsReview.length > 0 || isDirty || isUpdatingDocx}
+                      title={needsReview.length > 0 ? 'Complete the highlighted fields first' : undefined}
+                      onClick={() => setShowSign(true)}
+                    >
+                      <PenLine size={14} /> Sign report
+                    </button>
+                  )}
+                  {canSign && isFinal && (
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={isUpdatingDocx} onClick={handleReopen}>
+                      <RotateCcw size={14} /> Reopen
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={isDirty} onClick={handleDownload}>
                     <Download size={14} /> Download .DOCX
                   </button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
@@ -880,21 +904,22 @@ const ReportStudio = () => {
                     )}
                   </button>
                   <select
+                    aria-label="Study"
+                    value={selectedFormat?.key || ''}
+                    onChange={(e) => updateSettings({ formatKey: e.target.value })}
+                    className="chip-btn"
+                    style={{ padding: '5px 9px', fontSize: 12.5 }}
+                  >
+                    {formats.map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
+                  </select>
+                  <select
                     aria-label="Template"
-                    value={selectedTemplateId}
+                    value={selectedTemplate?._id || ''}
                     onChange={(e) => setSelectedTemplateId(e.target.value)}
                     className="chip-btn"
                     style={{ padding: '5px 9px', fontSize: 12.5 }}
                   >
-                    {templates.length === 0 ? (
-                      <option value="default-template">Veridian Diagnostics USG</option>
-                    ) : (
-                      templates.map((t) => (
-                        <option key={t._id} value={t._id}>
-                          {t.name}
-                        </option>
-                      ))
-                    )}
+                    {usableTemplates.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
                   </select>
                 </div>
 
@@ -1002,16 +1027,47 @@ const ReportStudio = () => {
                 transformOrigin: 'top left',
               }}
             >
-              <ReportDocumentPreview
-                data={currentData || SAMPLE_PREVIEW}
-                center={activeCenter}
-                templateName={result?.template_name || selectedTemplate?.name}
-                modality={result?.modality || selectedTemplate?.modality}
-              />
+              {usesUploadedTemplate && !isDirty ? (
+                <DocxPreview key={`${reportId}-${savedVersion}`} load={loadDocx} isDraft={!isFinal} />
+              ) : (
+                <ReportDocumentPreview
+                  data={currentData || createSample(selectedFormat)}
+                  center={activeCenter}
+                  title={result?.title || selectedFormat?.title}
+                  sections={result?.sections || selectedFormat?.sections}
+                  isDraft={Boolean(result) && !isFinal}
+                />
+              )}
             </div>
           </div>
         </div>
       </aside>
+
+      {showSign && (
+        <div className="modal-overlay no-print" onClick={() => setShowSign(false)}>
+          <div className="modal-card" role="dialog" aria-label="Sign report" style={{ maxWidth: 460, padding: 26 }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ fontSize: 17, fontWeight: 600, marginBottom: 10 }}>Sign this report?</h3>
+            <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginBottom: 14, lineHeight: 1.55 }}>
+              By signing, you confirm that you have checked every finding, measurement and side for{' '}
+              <strong>{currentData?.patient_name}</strong>.
+            </p>
+            {warnings.length > 0 && (
+              <div className="callout-error" style={{ marginBottom: 16 }}>
+                <strong style={{ color: 'var(--brick)' }}>You are also confirming these warnings:</strong>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                </ul>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowSign(false)}>Cancel</button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={isUpdatingDocx} onClick={handleSign}>
+                I have checked it, sign
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Rate Limit Modal */}
       {showRateLimit && (
@@ -1043,7 +1099,7 @@ const ReportStudio = () => {
                 className="btn btn-primary btn-sm"
                 onClick={() => {
                   setShowRateLimit(false);
-                  generateReport(submittedNote, selectedTemplate?._id);
+                  generateReport(composerText, selectedTemplate?._id);
                 }}
               >
                 Try again

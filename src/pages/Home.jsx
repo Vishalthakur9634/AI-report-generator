@@ -16,12 +16,14 @@ const STARTER_ICONS = [FileCheck2, Stethoscope, Activity];
 
 const Home = () => {
   const navigate = useNavigate();
-  const { templates, reports, setPendingDraft, settings } = useApp();
+  const { templates, formats, reports, setPendingDraft, settings, updateSettings, user } = useApp();
   const { addToast } = useToast();
 
   const [note, setNote] = useState('');
   const [templateId, setTemplateId] = useState('');
-  const activeTemplateId = templateId || templates[0]?._id || 'default-template';
+  const format = formats.find((f) => f.key === settings.formatKey) || formats[0];
+  const usable = templates.filter((t) => t.modality === 'ALL' || t.modality === format?.modality);
+  const activeTemplateId = usable.some((t) => t._id === templateId) ? templateId : usable[0]?._id || 'default-template';
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
   const listeningRef = useRef(false);
@@ -96,13 +98,14 @@ const Home = () => {
     }
   };
 
-  const handleSubmit = (overrideTranscript) => {
+  const handleSubmit = (overrideTranscript, formatKey = format?.key) => {
     const text = (overrideTranscript ?? note).trim();
     if (!text) return;
     if (listeningRef.current) stopDictation();
     setPendingDraft({
       transcript: text,
       templateId: activeTemplateId,
+      formatKey,
       autoGenerate: true,
       ts: Date.now(),
     });
@@ -126,7 +129,7 @@ const Home = () => {
       <div style={{ width: '100%', maxWidth: 720 }}>
         {/* Calm Editorial Greeting */}
         <h1 style={{ fontSize: 32, fontWeight: 700, color: 'var(--ink)', letterSpacing: '-0.025em', marginBottom: 6 }}>
-          {greeting}, Doctor
+          {greeting}, {user.name}
         </h1>
         <p style={{ fontSize: 15.5, color: 'var(--ink-muted)', marginBottom: 24 }}>
           What report are you drafting today?
@@ -178,6 +181,15 @@ const Home = () => {
                 )}
               </button>
 
+              <select
+                aria-label="Study"
+                value={format?.key || ''}
+                onChange={(e) => updateSettings({ formatKey: e.target.value })}
+                className="chip-btn"
+              >
+                {formats.map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
+              </select>
+
               <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
                 <FileText
                   size={14}
@@ -190,15 +202,7 @@ const Home = () => {
                   className="chip-btn"
                   style={{ paddingLeft: 30, paddingRight: 10, appearance: 'auto' }}
                 >
-                  {templates.length === 0 ? (
-                    <option value="default-template">Veridian Diagnostics USG</option>
-                  ) : (
-                    templates.map((t) => (
-                      <option key={t._id} value={t._id}>
-                        {t.name}
-                      </option>
-                    ))
-                  )}
+                  {usable.map((t) => <option key={t._id} value={t._id}>{t.name}</option>)}
                 </select>
               </div>
             </div>
@@ -224,7 +228,7 @@ const Home = () => {
               <button
                 key={preset.id}
                 type="button"
-                onClick={() => handleSubmit(preset.transcript)}
+                onClick={() => handleSubmit(preset.transcript, 'usg-abdomen')}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',

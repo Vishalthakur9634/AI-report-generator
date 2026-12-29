@@ -1,19 +1,20 @@
 import React from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Home, FileText, FolderOpen, Settings, Plus, X, Menu } from 'lucide-react';
+import { Home, FileText, FolderOpen, ListChecks, LogOut, Settings, Plus, X, Menu } from 'lucide-react';
 import { useApp } from './AppContext';
 
 const NAV_ITEMS = [
   { label: 'Home', path: '/', icon: Home, end: true },
   { label: 'Reports', path: '/reports', icon: FileText, end: false },
   { label: 'Templates', path: '/templates', icon: FolderOpen, end: false },
+  { label: 'Normal wording', path: '/formats', icon: ListChecks, end: false },
   { label: 'Settings', path: '/settings', icon: Settings, end: false },
 ];
 
 const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { reports, mobileMenuOpen, setMobileMenuOpen, setPendingDraft, health, activeCenter } = useApp();
+  const { reports, mobileMenuOpen, setMobileMenuOpen, setPendingDraft, health, activeCenter, user, logout } = useApp();
 
   const close = () => setMobileMenuOpen(false);
 
@@ -192,11 +193,12 @@ const Sidebar = () => {
             </div>
             <div style={{ fontSize: 12, color: 'var(--ink-muted)', display: 'flex', alignItems: 'center', gap: 5 }}>
               <span className={`status-dot ${health.status}`} />
-              {health.status === 'online'
-                ? health.mode === 'mongodb' ? 'Cloud workspace' : 'Local workspace'
-                : 'Offline'}
+              {health.status === 'offline' ? 'Server offline' : user.name}
             </div>
           </div>
+          <button type="button" className="icon-btn" style={{ width: 30, height: 30 }} onClick={logout} title="Log out" aria-label="Log out">
+            <LogOut size={14} />
+          </button>
         </div>
       </aside>
     </>

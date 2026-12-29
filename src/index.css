@@ -841,7 +841,34 @@ button, input, textarea, select {
 /* ==========================================================================
    Spotless Print Mode — Strips shell & yellow highlighter cleanly
    ========================================================================== */
+/* A center's own Word file, shown by docx-preview */
+.docx-preview section.docx {
+  margin: 0 auto 16px;
+  background: #ffffff;
+  border: 1px solid #d5dcd9;
+  color: #000000;
+}
+
 @media print {
+  /* The Word file has its own page margins */
+  @page docx {
+    margin: 0;
+  }
+
+  .docx-preview {
+    page: docx;
+  }
+
+  .print-page-layout.docx-preview {
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  .docx-preview section.docx {
+    margin: 0 !important;
+    border: none !important;
+  }
+
   @page {
     size: A4 portrait;
     margin: 10mm;
@@ -876,9 +903,11 @@ button, input, textarea, select {
     overflow: visible !important;
   }
 
-  .print-zoom-wrapper {
+  .print-zoom-wrapper,
+  .print-zoom-wrapper > div {
     transform: none !important;
     width: 100% !important;
+    height: auto !important;
     margin: 0 !important;
   }
 

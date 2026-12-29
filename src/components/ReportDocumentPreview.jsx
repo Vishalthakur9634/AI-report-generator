@@ -2,11 +2,8 @@ import React from 'react';
 import { formatTagLabel } from '../data/clinicalPresets';
 import { DEFAULT_CENTERS } from '../data/defaultCenters';
 
-const KNOWN_KEYS = new Set([
-  'patient_id', 'patient_name', 'age', 'sex', 'ref_by', 'reg_date', 'report_date', 'date',
-  'liver_finding', 'gallbladder_finding', 'pancreas_finding', 'spleen_finding',
-  'kidneys_finding', 'urinary_bladder_finding', 'prostate_finding',
-  'additional_finding', 'impression', 'findings', 'study',
+const PATIENT_KEYS = new Set([
+  'patient_id', 'patient_name', 'age', 'sex', 'ref_by', 'reg_date', 'report_date', 'additional_finding', 'impression',
 ]);
 
 /**
@@ -19,6 +16,9 @@ const ReportDocumentPreview = ({
   center,
   templateName = 'USG Template',
   modality = 'USG',
+  title,
+  sections,
+  isDraft = false,
 }) => {
   const safeData = data || {};
   const c = center || DEFAULT_CENTERS[0];
@@ -27,31 +27,26 @@ const ReportDocumentPreview = ({
   const stripColor = c.stripColor || primaryColor;
   const doctors = Array.isArray(c.doctors) ? c.doctors.filter((d) => d?.name?.trim()) : [];
 
-  const customExtraKeys = Object.keys(safeData).filter((k) => !KNOWN_KEYS.has(k));
+  // Without a list of sections, show every finding in the data
+  const lines = [
+    ...(sections || Object.keys(safeData).filter((k) => !PATIENT_KEYS.has(k)).map((key) => ({ key, label: formatTagLabel(key) }))),
+    { key: 'additional_finding', label: 'Other Findings' },
+  ];
 
-  const studyTitle = (() => {
+  const studyTitle = title || (() => {
     if (safeData.study) return String(safeData.study).toUpperCase();
     const m = String(modality || 'USG').toUpperCase();
     if (m === 'USG') {
       const sex = String(safeData.sex || '').toLowerCase();
       if (sex.startsWith('f')) return 'USG WHOLE ABDOMEN FEMALE';
-      return 'USG WHOLE ABDOMEN MALE';
+      if (sex.startsWith('m')) return 'USG WHOLE ABDOMEN MALE';
+      return 'USG WHOLE ABDOMEN';
     }
     if (templateName && !templateName.toLowerCase().includes('veridian diagnostics')) {
       return templateName.toUpperCase();
     }
     return `${m} DIAGNOSTIC REPORT`;
   })();
-
-  const hasStructuredUsg = Boolean(
-    safeData.liver_finding ||
-      safeData.gallbladder_finding ||
-      safeData.pancreas_finding ||
-      safeData.spleen_finding ||
-      safeData.kidneys_finding ||
-      safeData.urinary_bladder_finding ||
-      safeData.prostate_finding
-  );
 
   const impressions = Array.isArray(safeData.impression)
     ? safeData.impression.filter((i) => String(i || '').trim())
@@ -263,6 +258,12 @@ const ReportDocumentPreview = ({
 
         <div style={{ borderTop: '2px solid #000000', margin: '4px 0 18px' }} />
 
+        {isDraft && (
+          <div style={{ textAlign: 'center', color: '#CC0000', fontWeight: 'bold', fontSize: '9pt', marginBottom: 8 }}>
+            DRAFT - NOT SIGNED
+          </div>
+        )}
+
         {/* 3. Study Title */}
         <div
           style={{
@@ -288,61 +289,14 @@ const ReportDocumentPreview = ({
             gap: 11,
           }}
         >
-          {safeData.findings ? (
-            <div style={{ whiteSpace: 'pre-wrap', textAlign: 'justify' }}>{safeData.findings}</div>
-          ) : hasStructuredUsg ? (
-            <>
-              {safeData.liver_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  The <strong><u>Liver</u></strong> {safeData.liver_finding}
-                </div>
-              )}
-              {safeData.gallbladder_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  The <strong><u>Gall Bladder</u></strong> {safeData.gallbladder_finding}
-                </div>
-              )}
-              {safeData.pancreas_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  The <strong><u>Pancreas</u></strong> {safeData.pancreas_finding}
-                </div>
-              )}
-              {safeData.spleen_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  <strong><u>Spleen</u></strong> {safeData.spleen_finding}
-                </div>
-              )}
-              {safeData.kidneys_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  Both <strong><u>Kidneys</u></strong> {safeData.kidneys_finding}
-                </div>
-              )}
-              {safeData.urinary_bladder_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  The <strong><u>Urinary Bladder</u></strong> {safeData.urinary_bladder_finding}
-                </div>
-              )}
-              {safeData.prostate_finding && (
-                <div style={{ textAlign: 'justify' }}>
-                  <strong>Prostate</strong>: {safeData.prostate_finding}
-                </div>
-              )}
-              {safeData.additional_finding && (
-                <div style={{ textAlign: 'justify', fontStyle: 'italic', marginTop: 4 }}>
-                  {safeData.additional_finding}
-                </div>
-              )}
-            </>
-          ) : null}
-
-          {/* Dynamic custom tags for non-USG / other diagnostic center templates */}
-          {customExtraKeys.map((key) =>
+          {lines.map(({ key, label }) =>
             safeData[key] ? (
-              <div key={key} style={{ textAlign: 'justify' }}>
-                <strong><u>{formatTagLabel(key)}</u></strong>: {String(safeData[key])}
+              <div key={key} style={{ textAlign: 'justify', whiteSpace: 'pre-wrap' }}>
+                <strong>{label}</strong>: {String(safeData[key])}
               </div>
             ) : null
           )}
+
         </div>
 
         {/* 5. Impression Section — Pure black bold clinical text */}
@@ -389,7 +343,7 @@ const ReportDocumentPreview = ({
           >
             {doctors.slice(0, 3).map((doc, idx) => (
               <div key={idx} style={{ position: 'relative' }}>
-                {doc.signature && (
+                {doc.signature && !isDraft && (
                   <div
                     style={{
                       position: 'absolute',
