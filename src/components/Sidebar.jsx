@@ -1,12 +1,13 @@
 import React from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Home, FileText, FolderOpen, ListChecks, LogOut, Settings, Plus, X, Menu } from 'lucide-react';
+import { BarChart3, Home, FileText, FolderOpen, ListChecks, LogOut, Settings, Plus, UserPlus, X, Menu } from 'lucide-react';
 import { useApp } from './AppContext';
 import Logo from './Logo';
 import { getPatientName } from '../data/reportStatus';
 
 const NAV_ITEMS = [
   { label: 'Home', path: '/', icon: Home, end: true },
+  { label: 'Register patient', path: '/register', icon: UserPlus, end: false },
   { label: 'Reports', path: '/reports', icon: FileText, end: false },
   { label: 'Templates', path: '/templates', icon: FolderOpen, end: false },
   { label: 'Normal wording', path: '/formats', icon: ListChecks, end: false },
@@ -101,7 +102,7 @@ const Sidebar = () => {
 
         {/* Primary Navigation */}
         <nav style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => canSign || !item.forDoctors).map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
