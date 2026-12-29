@@ -1,38 +1,19 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useCallback, useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, FileText, Trash2, Eye, Upload, X, Loader2, Check } from 'lucide-react';
-import { API_URL } from '../services/api';
+import { Download, Plus, Search, FileText, Trash2, Eye, Upload, X, Loader2, Check } from 'lucide-react';
+import { saveBlob } from '../services/api';
 import { useApp } from '../components/AppContext';
 import { useToast } from '../components/ToastContext';
-import ReportDocumentPreview from '../components/ReportDocumentPreview';
+import DocxPreview from '../components/DocxPreview';
+import TemplateMapper from '../components/TemplateMapper';
 
 const TABS = ['All templates', 'USG', 'X-RAY', 'CT/MRI', 'DOPPLER'];
 
-const PREVIEW_DATA = {
-  patient_id: 'UHID-102594',
-  patient_name: 'Sample Patient Name',
-  age: '36 Yrs',
-  sex: 'Male',
-  ref_by: 'DR. REFERRING CLINICIAN',
-  reg_date: '24/12/2026 09:15:00',
-  report_date: '24/12/2026 09:30:00',
-  liver_finding: 'is normal in size, shape, and echotexture. No focal lesion seen.',
-  gallbladder_finding: 'is well distended with normal wall thickness. No calculus seen.',
-  pancreas_finding: 'is normal in size and echotexture.',
-  spleen_finding: 'is normal in size and echotexture.',
-  kidneys_finding: 'are normal in size, position, and corticomedullary differentiation.',
-  urinary_bladder_finding: 'is adequately distended with normal wall thickness.',
-  prostate_finding: 'Normal in size and echotexture with intact capsule.',
-  additional_finding: 'No free fluid seen in the peritoneal cavity.',
-  impression: [
-    'Sample letterhead layout with placeholder clinical data.',
-    'All AI-mapped findings appear automatically inside these exact fields.',
-  ],
-};
-
 const TemplateManager = () => {
   const navigate = useNavigate();
-  const { health, templates, templatesLoading, refreshTemplates, setPendingDraft, activeCenter } = useApp();
+  const {
+    templates, templatesLoading, refreshTemplates, formats, settings, updateSettings, setPendingDraft, isAdmin, centerApi, centerBlob,
+  } = useApp();
   const { addToast } = useToast();
 
   const [search, setSearch] = useState('');
@@ -47,14 +28,13 @@ const TemplateManager = () => {
   const [modality, setModality] = useState('USG');
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [analysis, setAnalysis] = useState(null); // lines found in an old report
   const inputRef = useRef(null);
-
-  const isStateless = health.mode !== 'mongodb';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return templates.filter((t) => {
-      const tabMatch = activeTab === 'All templates' || (t.modality || '').toUpperCase() === activeTab;
+      const tabMatch = activeTab === 'All templates' || ['ALL', activeTab].includes(t.modality);
       const searchMatch =
         !q ||
         (t.name || '').toLowerCase().includes(q) ||
@@ -80,28 +60,43 @@ const TemplateManager = () => {
     }
   };
 
-  const handleUpload = async (e) => {
-    e.preventDefault();
+  const closeUpload = () => {
+    setUploadOpen(false);
+    setAnalysis(null);
+    setFile(null);
+    setName('');
+  };
+
+  /** Without a mapping, an old report is first shown line by line for checking. */
+  const submitFile = async (mapping) => {
     if (!file || !name.trim()) {
       addToast('Provide a template name and .docx file.', 'error');
       return;
     }
+    const createForm = (fields) => {
+      const form = new FormData();
+      Object.entries(fields).forEach(([key, value]) => form.append(key, value));
+      return form;
+    };
     setIsUploading(true);
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('name', name.trim());
-    fd.append('modality', modality);
     try {
-      const res = await fetch(`${API_URL}/templates/upload`, { method: 'POST', body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `Upload failed (HTTP ${res.status})`);
-      addToast(`Uploaded "${name.trim()}".`, 'success');
-      setFile(null);
-      setName('');
-      setUploadOpen(false);
-      refreshTemplates();
+      if (!mapping) {
+        const found = await centerApi('/templates/analyze', { method: 'POST', body: createForm({ file }) });
+        if (!found.has_tags) {
+          setAnalysis(found);
+          return;
+        }
+      }
+      const saved = await centerApi('/templates/upload', {
+        method: 'POST',
+        body: createForm({ name: name.trim(), modality, ...(mapping && { mapping: JSON.stringify(mapping) }), file }),
+      });
+      closeUpload();
+      await refreshTemplates();
+      setPreviewTpl(saved);
+      addToast([`Created "${saved.name}".`, ...saved.warnings].join(' '), saved.warnings.length ? 'info' : 'success', 7000);
     } catch (err) {
-      addToast(err.message, 'error', 4500);
+      addToast(err.message, 'error', 6000);
     } finally {
       setIsUploading(false);
     }
@@ -111,9 +106,7 @@ const TemplateManager = () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
     try {
-      const res = await fetch(`${API_URL}/templates/${deleteTarget._id}`, { method: 'DELETE' });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || 'Delete failed.');
+      await centerApi(`/templates/${deleteTarget._id}`, { method: 'DELETE' });
       addToast(`Deleted "${deleteTarget.name}".`, 'success');
       setDeleteTarget(null);
       refreshTemplates();
@@ -124,6 +117,21 @@ const TemplateManager = () => {
     }
   };
 
+  const startWithTemplate = (tpl) => {
+    const current = formats.find((f) => f.key === settings.formatKey);
+    if (tpl.modality !== 'ALL' && current?.modality !== tpl.modality) {
+      const match = formats.find((f) => f.modality === tpl.modality);
+      if (match) updateSettings({ formatKey: match.key });
+    }
+    setPendingDraft({ templateId: tpl._id, ts: Date.now() });
+    navigate('/reports');
+  };
+
+  const previewId = previewTpl?._id;
+  const loadSample = useCallback(() => centerBlob(`/templates/${previewId}/sample`), [centerBlob, previewId]);
+  const downloadSample = () =>
+    loadSample().then((blob) => saveBlob(blob, `${previewTpl.name} sample.docx`)).catch((err) => addToast(err.message, 'error'));
+
   return (
     <div className="animate-fade-in" style={{ padding: '40px clamp(20px, 4vw, 56px) 64px', maxWidth: 1080, width: '100%' }}>
       {/* Header Row (Exact Nira Page 4 rhythm) */}
@@ -131,13 +139,15 @@ const TemplateManager = () => {
         <div>
           <h1 style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)', marginBottom: 4 }}>Templates</h1>
           <p style={{ fontSize: 14.5, color: 'var(--ink-muted)' }}>
-            Templates you add here can be used in any report.
+            Upload an old Word report, and Medra turns it into this center&apos;s own template.
           </p>
         </div>
 
-        <button type="button" className="btn btn-primary" onClick={() => setUploadOpen(true)}>
-          <Plus size={16} /> Add template
-        </button>
+        {isAdmin && (
+          <button type="button" className="btn btn-primary" onClick={() => setUploadOpen(true)}>
+            <Plus size={16} /> Add template
+          </button>
+        )}
       </div>
 
       {/* Search Bar */}
@@ -220,7 +230,7 @@ const TemplateManager = () => {
                     </div>
                   </td>
                   <td style={{ padding: '14px 8px', fontSize: 14, color: 'var(--ink-secondary)' }}>
-                    {tpl.modality}
+                    {tpl.modality === 'ALL' ? 'All studies' : tpl.modality}
                   </td>
                   <td style={{ padding: '14px 8px', fontSize: 14, color: 'var(--ink-secondary)' }}>
                     {tpl.detected_tags?.length || 0} fields
@@ -240,14 +250,11 @@ const TemplateManager = () => {
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => {
-                          setPendingDraft({ templateId: tpl._id, ts: Date.now() });
-                          navigate('/reports');
-                        }}
+                        onClick={() => startWithTemplate(tpl)}
                       >
                         Use
                       </button>
-                      {!(tpl.is_default && isStateless) && (
+                      {!tpl.is_default && isAdmin && (
                         <button
                           type="button"
                           className="icon-btn"
@@ -266,14 +273,6 @@ const TemplateManager = () => {
           </tbody>
         </table>
       </div>
-
-      {/* Mode Notice Callout (Matches Nira Page 4 bordered banner) */}
-      {isStateless && (
-        <div className="callout-info" style={{ marginTop: 22 }}>
-          <strong style={{ color: 'var(--ink)' }}>Local workspace mode.</strong> The default{' '}
-          <strong>Veridian Diagnostics USG Template</strong> is loaded from disk and ready to use. To upload and store additional custom templates, connect the MongoDB backend (<span className="mono" style={{ fontSize: 12.5 }}>backend-node</span>).
-        </div>
-      )}
 
       {/* Preview Layout Modal */}
       {previewTpl && (
@@ -299,17 +298,15 @@ const TemplateManager = () => {
               </div>
             )}
 
-            <div style={{ padding: 24, maxHeight: '72vh', overflowY: 'auto', background: 'var(--mist)' }}>
-              <div style={{ width: 619, height: 876, margin: '0 auto', position: 'relative' }}>
-                <div style={{ width: 794, transform: 'scale(0.78)', transformOrigin: 'top left' }}>
-                  <ReportDocumentPreview
-                    data={PREVIEW_DATA}
-                    center={activeCenter}
-                    templateName={previewTpl.name}
-                    modality={previewTpl.modality}
-                  />
-                </div>
-              </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 20px', fontSize: 12.5, color: 'var(--ink-muted)', borderBottom: '1px solid var(--line)' }}>
+              <span>Filled with sample data. Download it to check the exact layout in Word.</span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={downloadSample}>
+                <Download size={13} /> Download sample
+              </button>
+            </div>
+
+            <div style={{ padding: 24, maxHeight: '66vh', overflow: 'auto', background: 'var(--mist)' }}>
+              <DocxPreview key={previewId} load={loadSample} />
             </div>
           </div>
         </div>
@@ -317,22 +314,19 @@ const TemplateManager = () => {
 
       {/* Add Template Modal */}
       {uploadOpen && (
-        <div className="modal-overlay" onClick={() => setUploadOpen(false)}>
-          <div className="modal-card" style={{ maxWidth: 480, padding: 24 }} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-overlay">
+          <div className="modal-card" style={{ maxWidth: analysis ? 820 : 480, padding: 24 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-              <h3 style={{ fontSize: 18, fontWeight: 600 }}>Add a template</h3>
-              <button type="button" className="icon-btn" style={{ width: 30, height: 30, border: 'none' }} onClick={() => setUploadOpen(false)}>
+              <h3 style={{ fontSize: 18, fontWeight: 600 }}>{analysis ? 'Check the lines' : 'Add a template'}</h3>
+              <button type="button" className="icon-btn" style={{ width: 30, height: 30, border: 'none' }} aria-label="Close" onClick={closeUpload}>
                 <X size={16} />
               </button>
             </div>
 
-            {isStateless && (
-              <div className="callout-error" style={{ marginBottom: 16, fontSize: 13 }}>
-                Template uploading is disabled in local stateless mode. Switch to the MongoDB backend (<span className="mono">backend-node</span>) to persist custom files.
-              </div>
-            )}
-
-            <form onSubmit={handleUpload} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {analysis ? (
+              <TemplateMapper analysis={analysis} busy={isUploading} onBack={() => setAnalysis(null)} onSave={submitFile} />
+            ) : (
+            <form onSubmit={(e) => { e.preventDefault(); submitFile(); }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
                 <label style={{ display: 'block', fontSize: 13, fontWeight: 500, marginBottom: 6 }}>Template name</label>
                 <input
@@ -393,22 +387,25 @@ const TemplateManager = () => {
                     <>
                       <Upload size={20} color="var(--ink-muted)" style={{ margin: '0 auto 8px' }} />
                       <div style={{ fontSize: 13.5, color: 'var(--ink)' }}>Drop a .docx file or click to browse</div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>Maximum 10 MB</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 2 }}>
+                        An old report from this center, or a file with tags like {'{patient_name}'} · Maximum 10 MB
+                      </div>
                     </>
                   )}
                 </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setUploadOpen(false)}>
+                <button type="button" className="btn btn-secondary" onClick={closeUpload}>
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={!file || isUploading}>
                   {isUploading ? <Loader2 size={14} className="spin-slow" /> : <Upload size={14} />}
-                  Upload
+                  Continue
                 </button>
               </div>
             </form>
+            )}
           </div>
         </div>
       )}
