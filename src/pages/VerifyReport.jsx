@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BadgeCheck, TriangleAlert } from 'lucide-react';
 import CenteredCard from '../components/CenteredCard';
-import { formatDate } from '../data/reportStatus';
+import { formatDate, MEDICAL_REGISTER_URL } from '../data/reportStatus';
 import { api } from '../services/api';
 
 const Answer = ({ code }) => {
@@ -30,10 +30,13 @@ const Answer = ({ code }) => {
       <dl className="verify-details">
         <dt>Study</dt><dd>{answer.study}</dd>
         <dt>Patient</dt><dd>{answer.patient}</dd>
-        <dt>Signed by</dt><dd>{answer.signed_by}</dd>
+        <dt>Signed by</dt><dd>{[answer.signed_by, answer.qualification].filter(Boolean).join(', ')}</dd>
+        {answer.registration_no && <><dt>Reg. No.</dt><dd>{answer.registration_no}</dd></>}
         <dt>Signed on</dt><dd>{formatDate(answer.signed_at)}</dd>
+        {answer.version > 1 && <><dt>Version</dt><dd>{answer.version}, corrected after an earlier version was signed</dd></>}
       </dl>
       These details must match your copy. To check the findings themselves, ask the center.
+      {answer.registration_no && <> You can look up the doctor in the <a className="text-btn" href={MEDICAL_REGISTER_URL} target="_blank" rel="noreferrer">Indian Medical Register</a>.</>}
     </div>
   );
 };

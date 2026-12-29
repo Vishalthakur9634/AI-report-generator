@@ -19,7 +19,7 @@ const SharedPaper = ({ token, report }) => {
       <header className="no-print">
         <div>
           <h1>{report.center_name}</h1>
-          <p>{report.study}, signed by {report.signed_by} on {formatDate(report.signed_at)}</p>
+          <p>{report.study}, signed by {report.signed_by} on {formatDate(report.signed_at)}{report.version > 1 && ' (corrected version)'}</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => window.print()}><Printer size={15} /> Print or save as PDF</button>
       </header>
