@@ -21,11 +21,27 @@ npm run build    # set VITE_API_URL to the public backend address
 | `/reports` | Staff | All reports by stage. Search by name, ID or mobile number, and filter by day |
 | `/studio?id=…` | Staff | One report: complete, check, sign and give to the patient |
 | `/insights` | Doctors, admins | Delays, corrections, referring doctors and the monthly Form F list |
-| `/templates` | Staff | Turn an old Word report into the center's template |
+| `/templates` | Staff | Turn an old PDF or Word report into the center's template |
 | `/formats` | Staff | The center's approved normal wording |
 | `/settings` | Staff | Centers, letterheads, people and the doctor's registration number |
 | `/verify/…` | Anyone | Check the code on a printed report |
 | `/r/…` | Patients | Read a report from a private link |
+
+## Templates from a PDF
+
+`src/services/pdf` reads the PDF in the browser with pdf.js and writes a Word file, which then goes the same way as an
+uploaded Word report. The PDF itself is not sent anywhere.
+
+- The admin marks the report area with a box. Everything outside the box stays a picture of the letterhead. Everything
+  inside is rebuilt as text and tables with the same fonts, colours and places.
+- Page numbers, print dates and patient details outside the box are removed from the picture when the PDF has text.
+- A scan or an empty letterhead has no report text to read. It keeps the letterhead and gets Aarogya's standard report
+  lines. On a scan, nobody but the admin can see whether a patient's name is left outside the box.
+- Pictures inside the box, such as scan images, signatures and watermarks, are left out. Lines in Hindi and other
+  Indian scripts are kept as pictures, because a PDF does not give their letters correctly.
+- Only the first five pages are read. A PDF with a password has to be saved without it first.
+
+`vite.config.js` serves the fonts and picture decoders of pdf.js under `/pdfjs/`.
 
 ## Dictation and unsaved work
 
