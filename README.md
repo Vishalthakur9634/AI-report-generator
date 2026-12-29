@@ -1,16 +1,28 @@
-# React + Vite
+# Aarogya: Website
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The website for doctors, typists and patients. Built with React and Vite. It needs the backend, whose README explains
+the whole flow of a report.
 
-Currently, two official plugins are available:
+## Setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+npm run dev      # set VITE_API_URL in .env.development.local if the backend is not on port 5000
+npm run lint
+npm run build    # set VITE_API_URL to the public backend address
+```
 
-## React Compiler
+## Pages
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Address | For | Purpose |
+| --- | --- | --- |
+| `/` | Staff | Dictate or type notes, and see open work |
+| `/reports` | Staff | All reports by stage, with search |
+| `/studio?id=…` | Staff | One report: complete, check, sign and give to the patient |
+| `/templates` | Staff | Turn an old Word report into the center's template |
+| `/formats` | Staff | The center's approved normal wording |
+| `/settings` | Staff | Centers, letterheads and people |
+| `/verify/…` | Anyone | Check the code on a printed report |
+| `/r/…` | Patients | Read a report from a private link |
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The hosting service must answer every address with `index.html` (see `public/_redirects`).

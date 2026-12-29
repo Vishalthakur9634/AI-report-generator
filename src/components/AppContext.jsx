@@ -45,7 +45,7 @@ export function AppProvider({ user, logout, children }) {
   const [health, setHealth] = useState({ status: 'checking', primary_model: 'openai/gpt-oss-120b', latencyMs: null });
   const [centers, setCenters] = useState(null); // null while loading
   const [centersError, setCentersError] = useState('');
-  const [centerData, setCenterData] = useState({ id: null, reports: [], templates: [], formats: [] });
+  const [centerData, setCenterData] = useState({ id: null, reports: [], templates: [], formats: [], summary: null });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
   const [pendingDraft, setPendingDraft] = useState(null);
@@ -101,13 +101,16 @@ export function AppProvider({ user, logout, children }) {
   }, []);
 
   /** Loads one list and drops the answer if another center was opened meanwhile. */
-  const refresh = useCallback(async (name) => {
+  const refresh = useCallback(async (name, path = name) => {
     if (!centerId) return;
-    const list = await centerApi(`/${name}`).catch(() => null);
+    const list = await centerApi(`/${path}`).catch(() => null);
     if (list) setCenterData((prev) => (prev.id === centerId ? { ...prev, [name]: list } : prev));
   }, [centerApi, centerId]);
 
-  const refreshReports = useCallback(() => refresh('reports'), [refresh]);
+  const refreshReports = useCallback(
+    () => Promise.all([refresh('reports'), refresh('summary', 'reports/summary')]),
+    [refresh]
+  );
   const refreshTemplates = useCallback(() => refresh('templates'), [refresh]);
   const refreshFormats = useCallback(() => refresh('formats'), [refresh]);
 
@@ -123,11 +126,18 @@ export function AppProvider({ user, logout, children }) {
     if (!centerId) return undefined;
     let current = true;
     const load = (name) => centerApi(`/${name}`).catch(() => []);
-    Promise.all([load('reports'), load('templates'), load('formats')]).then(([reports, templates, formats]) => {
-      if (current) setCenterData({ id: centerId, reports, templates, formats });
-    });
+    Promise.all([load('reports'), load('templates'), load('formats'), centerApi('/reports/summary').catch(() => null)])
+      .then(([reports, templates, formats, summary]) => {
+        if (current) setCenterData({ id: centerId, reports, templates, formats, summary });
+      });
     return () => { current = false; };
   }, [centerApi, centerId]);
+
+  // Reports move between typist and doctor, so look for changes made by others
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === 'visible' && refreshReports(), 30000);
+    return () => clearInterval(timer);
+  }, [refreshReports]);
 
   const isLoaded = centerData.id === centerId;
   const value = useMemo(() => ({
@@ -135,6 +145,7 @@ export function AppProvider({ user, logout, children }) {
     logout,
     health,
     reports: isLoaded ? centerData.reports : [],
+    summary: isLoaded ? centerData.summary : null,
     templates: isLoaded ? centerData.templates : [],
     formats: isLoaded ? centerData.formats : [],
     templatesLoading: !isLoaded,

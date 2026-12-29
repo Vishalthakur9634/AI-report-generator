@@ -46,6 +46,7 @@ function blankCenter() {
     pcpndtEnglish: 'Sex determination & sex selective abortion is prohibited & punishable offense.',
     pcpndtHindi: '',
     showPcpndt: true,
+    showVerifyQr: true,
     doctors: [
       { name: 'DR. CONSULTANT NAME', signature: 'Consultant', font: '"Caveat", cursive', credentials: 'M.D. (Radiology)' },
     ],
@@ -423,6 +424,19 @@ const Settings = () => {
                   ))}
                 </div>
               </div>
+
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 9, fontSize: 13.5 }}>
+                <input
+                  type="checkbox"
+                  style={{ marginTop: 3 }}
+                  checked={editingCenter.showVerifyQr !== false}
+                  onChange={(e) => setEditingCenter({ ...editingCenter, showVerifyQr: e.target.checked })}
+                />
+                <span>
+                  <strong style={{ fontWeight: 600 }}>Print a QR code on signed reports</strong><br />
+                  It is added below the last line, so anyone can check that the report is real.
+                </span>
+              </label>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 6 }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setEditingCenter(null)}>

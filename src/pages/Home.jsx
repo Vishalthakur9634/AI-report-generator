@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUp, Mic, MicOff, FileText, Stethoscope, Activity, FileCheck2 } from 'lucide-react';
 import { useApp } from '../components/AppContext';
 import { useToast } from '../components/ToastContext';
 import ScanFan from '../components/ScanFan';
 import { CLINICAL_PRESETS, formatRelativeTime } from '../data/clinicalPresets';
+import { getPatientName, getStage } from '../data/reportStatus';
 
 function getGreeting() {
   const hr = new Date().getHours();
@@ -17,7 +18,7 @@ const STARTER_ICONS = [FileCheck2, Stethoscope, Activity];
 
 const Home = () => {
   const navigate = useNavigate();
-  const { templates, formats, reports, setPendingDraft, settings, updateSettings, user } = useApp();
+  const { templates, formats, reports, summary, setPendingDraft, settings, updateSettings, user } = useApp();
   const { addToast } = useToast();
 
   const [note, setNote] = useState('');
@@ -110,7 +111,7 @@ const Home = () => {
       autoGenerate: true,
       ts: Date.now(),
     });
-    navigate('/reports');
+    navigate('/studio');
   };
 
   const greeting = getGreeting();
@@ -209,6 +210,21 @@ const Home = () => {
           </div>
         </div>
 
+        {summary && reports.length > 0 && (
+          <nav className="work-strip" aria-label="Open work">
+            {[
+              ['urgent', 'Urgent, not informed'],
+              ['draft', 'Drafts'],
+              ['review', 'Waiting for doctor'],
+              ['final', 'Signed, to give'],
+            ].map(([tab, label]) => (
+              <Link key={tab} to={`/reports?tab=${tab}`} className={tab === 'urgent' && summary.urgent > 0 ? 'urgent' : ''}>
+                <strong>{summary[tab]}</strong> {label}
+              </Link>
+            ))}
+          </nav>
+        )}
+
         <div className="home-columns">
         <section>
           <h2>Try a sample case</h2>
@@ -260,7 +276,7 @@ const Home = () => {
                 <button
                   key={report._id}
                   type="button"
-                  onClick={() => navigate(`/reports?id=${report._id}`)}
+                  onClick={() => navigate(`/studio?id=${report._id}`)}
                   style={{
                     width: '100%',
                     display: 'flex',
@@ -285,12 +301,10 @@ const Home = () => {
                   <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
                     <FileText size={16} color="var(--ink-muted)" strokeWidth={1.7} />
                     <span style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {report.patient_name && report.patient_name !== 'N/A'
-                        ? report.patient_name
-                        : `${report.modality || 'USG'} report`}
+                      {getPatientName(report)}
                     </span>
-                    <span className="status-badge neutral" style={{ fontSize: 11.5, padding: '2px 7px' }}>
-                      {report.modality || 'USG'}
+                    <span className={`status-badge ${getStage(report.status).badge}`} style={{ fontSize: 11.5, padding: '2px 7px', whiteSpace: 'nowrap' }}>
+                      {getStage(report.status).label}
                     </span>
                   </span>
                   <span style={{ fontSize: 13, color: 'var(--ink-muted)', flexShrink: 0 }}>

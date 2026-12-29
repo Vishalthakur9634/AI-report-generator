@@ -3,6 +3,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Home, FileText, FolderOpen, ListChecks, LogOut, Settings, Plus, X, Menu } from 'lucide-react';
 import { useApp } from './AppContext';
 import Logo from './Logo';
+import { getPatientName } from '../data/reportStatus';
 
 const NAV_ITEMS = [
   { label: 'Home', path: '/', icon: Home, end: true },
@@ -15,7 +16,7 @@ const NAV_ITEMS = [
 const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { reports, mobileMenuOpen, setMobileMenuOpen, setPendingDraft, health, activeCenter, user, logout } = useApp();
+  const { reports, summary, canSign, mobileMenuOpen, setMobileMenuOpen, setPendingDraft, health, activeCenter, user, logout } = useApp();
 
   const close = () => setMobileMenuOpen(false);
 
@@ -23,7 +24,7 @@ const Sidebar = () => {
 
   const handleNewReport = () => {
     setPendingDraft({ reset: true, ts: Date.now() });
-    navigate('/reports');
+    navigate('/studio');
     close();
   };
 
@@ -112,6 +113,9 @@ const Sidebar = () => {
               >
                 <Icon size={17} strokeWidth={1.8} />
                 {item.label}
+                {item.path === '/reports' && canSign && summary?.review > 0 && (
+                  <span className="nav-count" title="Waiting for a doctor">{summary.review}</span>
+                )}
               </NavLink>
             );
           })}
@@ -130,21 +134,19 @@ const Sidebar = () => {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               {reports.slice(0, 10).map((report) => {
-                const isSelected = location.pathname.startsWith('/reports') && activeReportId === report._id;
+                const isSelected = location.pathname === '/studio' && activeReportId === report._id;
                 return (
                   <button
                     key={report._id}
                     type="button"
                     className={`recent-item-btn ${isSelected ? 'active' : ''}`}
                     onClick={() => {
-                      navigate(`/reports?id=${report._id}`);
+                      navigate(`/studio?id=${report._id}`);
                       close();
                     }}
                   >
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {report.patient_name && report.patient_name !== 'N/A'
-                        ? report.patient_name
-                        : `${report.modality || 'USG'} report`}
+                      {getPatientName(report)}
                     </span>
                   </button>
                 );

@@ -125,7 +125,7 @@ const TemplateManager = () => {
       if (match) updateSettings({ formatKey: match.key });
     }
     setPendingDraft({ templateId: tpl._id, ts: Date.now() });
-    navigate('/reports');
+    navigate('/studio');
   };
 
   const previewId = previewTpl?._id;

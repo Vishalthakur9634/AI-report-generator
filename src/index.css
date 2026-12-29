@@ -1033,6 +1033,354 @@ button, input, textarea, select {
 }
 
 /* ==========================================================================
+   Report flow: stages, reports list, public pages
+   ========================================================================== */
+.status-badge.waiting {
+  background: var(--marker-soft);
+  color: #5c4300;
+}
+
+.status-badge.done {
+  background: var(--night);
+  color: var(--white);
+}
+
+.nav-count,
+.tab-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.nav-count {
+  margin-left: auto;
+  background: var(--marker);
+  color: var(--night);
+}
+
+.tab-count {
+  margin-left: 7px;
+  background: var(--mist-hover);
+  color: var(--ink-secondary);
+}
+
+.tab-count.urgent {
+  background: var(--brick);
+  color: var(--white);
+}
+
+.text-btn,
+.previous-reports a {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--brand);
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.list-note {
+  padding: 26px 0;
+  color: var(--ink-muted);
+}
+
+.report-stages {
+  display: flex;
+  gap: 20px;
+  flex-shrink: 0;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.report-stages li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.report-stages span {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.report-stages .current {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.report-stages .current span {
+  border-color: var(--marker);
+  background: var(--marker);
+  color: var(--night);
+}
+
+.report-stages .done span {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--white);
+}
+
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--mist);
+}
+
+.segmented button {
+  padding: 4px 11px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--brand);
+  color: var(--white);
+}
+
+.previous-reports,
+.report-log {
+  font-size: 14px;
+}
+
+.previous-reports h3 {
+  margin-bottom: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.previous-reports details {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.previous-reports summary,
+.report-log summary {
+  cursor: pointer;
+}
+
+.previous-reports table {
+  width: 100%;
+  margin-bottom: 10px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.previous-reports th,
+.previous-reports td {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.report-log {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.report-log ol {
+  padding: 8px 0 0 18px;
+}
+
+.work-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-bottom: 38px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.work-strip a {
+  padding: 14px 4px;
+  color: var(--ink-secondary);
+  font-size: 14.5px;
+}
+
+.work-strip a:hover {
+  background: var(--mist);
+}
+
+.work-strip strong {
+  display: block;
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.work-strip .urgent,
+.work-strip .urgent strong {
+  color: var(--brick);
+}
+
+.search-box {
+  position: relative;
+  display: block;
+  max-width: 420px;
+  margin-bottom: 18px;
+}
+
+.search-box svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+}
+
+.search-box .input {
+  padding-left: 36px;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+
+.report-table th {
+  padding: 12px 14px 8px 0;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.report-table td {
+  padding: 13px 14px 13px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.report-table tbody tr {
+  position: relative;
+}
+
+.report-table tbody tr:hover {
+  background: var(--mist);
+}
+
+.report-table td a {
+  font-weight: 600;
+}
+
+/* The whole row opens the report */
+.report-table td a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.report-table small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+.report-table .status-badge {
+  margin-right: 6px;
+}
+
+.verify-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 18px;
+  margin: 12px 0;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.verify-details dt {
+  color: var(--ink-muted);
+}
+
+.callout-error strong svg,
+.callout-info strong svg {
+  vertical-align: -3px;
+}
+
+.shared-report {
+  min-height: 100vh;
+  background: var(--mist);
+}
+
+.shared-report header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px clamp(16px, 4vw, 40px);
+  background: var(--night);
+}
+
+.shared-report h1 {
+  color: var(--white);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.shared-report header p {
+  color: var(--night-muted);
+  font-size: 14.5px;
+}
+
+.shared-report main {
+  padding: 20px 12px;
+}
+
+.shared-report footer {
+  padding: 4px 16px 32px;
+  color: var(--ink-secondary);
+  text-align: center;
+}
+
+.shared-report footer a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .report-table thead,
+  .report-table td:nth-child(2) {
+    display: none;
+  }
+
+  .report-table td:last-child {
+    padding-right: 0;
+    font-size: 13px;
+    text-align: right;
+  }
+}
+
+/* ==========================================================================
    Responsive Breakpoints
    ========================================================================== */
 @media (max-width: 1180px) {
@@ -1173,7 +1521,8 @@ button, input, textarea, select {
   .app-main,
   .studio-split,
   .studio-doc-pane,
-  .doc-scroll-area {
+  .doc-scroll-area,
+  .shared-report {
     display: block !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -1186,6 +1535,7 @@ button, input, textarea, select {
 
   .print-zoom-wrapper,
   .print-zoom-wrapper > div {
+    zoom: 1 !important;
     transform: none !important;
     width: 100% !important;
     height: auto !important;
