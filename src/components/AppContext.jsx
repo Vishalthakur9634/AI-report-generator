@@ -1,78 +1,54 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { API_URL } from '../services/api';
-import { DEFAULT_CENTERS } from '../data/defaultCenters';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { api, apiBlob } from '../services/api';
+import CenteredCard from './CenteredCard';
 
 const AppContext = createContext(null);
 
 const SETTINGS_KEY = 'medra_settings_v2';
-const CENTERS_KEY = 'medra_centers_v2';
-
 const DEFAULT_SETTINGS = {
   highlightSummary: true,
-  dictationLang: 'en-US',
-  reportStyle: 'balanced',
-  saveHistory: true,
-  activeCenterId: 'veridian-diagnostics',
+  dictationLang: 'en-IN',
+  activeCenterId: '',
+  formatKey: 'usg-abdomen',
 };
 
 function loadSettings() {
   try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
-const LEGACY_PATTERN = /jsr|goverdhan|mathura|nikhil|nidhi|deepak|75794|jpdiagnostics|jp diagnostics/i;
+/** Shown when an account does not belong to any center yet. */
+const FirstCenter = ({ user, onCreate, onRetry, logout }) => {
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const submit = (e) => {
+    e.preventDefault();
+    onCreate({ name }).catch((err) => setError(err.message));
+  };
+  return (
+    <CenteredCard title="Add your center" text={`Create a diagnostic center, or ask a center's admin to add ${user.email}.`}>
+      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <input className="input" aria-label="Center name" placeholder="Center name" required value={name} onChange={(e) => setName(e.target.value)} />
+        {error && <div className="callout-error" role="alert">{error}</div>}
+        <button type="submit" className="btn btn-primary" style={{ justifyContent: 'center' }}>Create center</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>I have been added, check again</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>Log out</button>
+      </form>
+    </CenteredCard>
+  );
+};
 
-function loadCenters() {
-  try {
-    localStorage.removeItem('medra_centers_v1');
-    localStorage.removeItem('medra_settings_v1');
-    const raw = localStorage.getItem(CENTERS_KEY);
-    if (!raw) return DEFAULT_CENTERS;
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_CENTERS;
-    const cleaned = parsed.filter((c) => !LEGACY_PATTERN.test(JSON.stringify(c)));
-    if (cleaned.length === 0) {
-      localStorage.setItem(CENTERS_KEY, JSON.stringify(DEFAULT_CENTERS));
-      return DEFAULT_CENTERS;
-    }
-    return cleaned;
-  } catch {
-    return DEFAULT_CENTERS;
-  }
-}
-
-export function AppProvider({ children }) {
-  const [health, setHealth] = useState({
-    status: 'checking',
-    mode: 'stateless',
-    ai_provider: 'Groq',
-    api_key_configured: false,
-    primary_model: 'openai/gpt-oss-120b',
-    models: [],
-    latencyMs: null,
-  });
-  const [templates, setTemplates] = useState([]);
-  const [templatesLoading, setTemplatesLoading] = useState(true);
-  const [reports, setReports] = useState([]);
-  const [reportsLoading, setReportsLoading] = useState(true);
+export function AppProvider({ user, logout, children }) {
+  const [health, setHealth] = useState({ status: 'checking', primary_model: 'openai/gpt-oss-120b', latencyMs: null });
+  const [centers, setCenters] = useState(null); // null while loading
+  const [centersError, setCentersError] = useState('');
+  const [centerData, setCenterData] = useState({ id: null, reports: [], templates: [], formats: [] });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [settings, setSettings] = useState(loadSettings);
-  const [centers, setCenters] = useState(loadCenters);
   const [pendingDraft, setPendingDraft] = useState(null);
-
-  const persistCenters = useCallback((next) => {
-    setCenters(next);
-    try {
-      localStorage.setItem(CENTERS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
 
   const updateSettings = useCallback((patch) => {
     setSettings((prev) => {
@@ -86,116 +62,117 @@ export function AppProvider({ children }) {
     });
   }, []);
 
-  const activeCenter =
-    centers.find((c) => c.id === settings.activeCenterId) || centers[0] || DEFAULT_CENTERS[0];
+  const activeCenter = centers?.find((c) => c.id === settings.activeCenterId) || centers?.[0] || null;
+  const centerId = activeCenter?.id;
 
-  const saveCenter = useCallback(
-    (centerObj) => {
-      const exists = centers.some((c) => c.id === centerObj.id);
-      const next = exists
-        ? centers.map((c) => (c.id === centerObj.id ? centerObj : c))
-        : [...centers, centerObj];
-      persistCenters(next);
-      updateSettings({ activeCenterId: centerObj.id });
-    },
-    [centers, persistCenters, updateSettings]
-  );
+  // Requests always name the center they are for, so data cannot mix when switching
+  const centerApi = useCallback((path, options) => api(path, { ...options, center: centerId }), [centerId]);
+  const centerBlob = useCallback((path, options) => apiBlob(path, { ...options, center: centerId }), [centerId]);
 
-  const deleteCenter = useCallback(
-    (id) => {
-      if (centers.length <= 1) return;
-      const next = centers.filter((c) => c.id !== id);
-      persistCenters(next);
-      if (settings.activeCenterId === id) {
-        updateSettings({ activeCenterId: next[0].id });
-      }
-    },
-    [centers, persistCenters, settings.activeCenterId, updateSettings]
-  );
+  const refreshCenters = useCallback(async () => {
+    try {
+      setCenters(await api('/centers'));
+      setCentersError('');
+    } catch (err) {
+      setCentersError(err.message);
+    }
+  }, []);
+
+  const saveCenter = useCallback(async ({ id, ...profile }) => {
+    const saved = await api(id ? `/centers/${id}` : '/centers', { method: id ? 'PUT' : 'POST', body: profile });
+    await refreshCenters();
+    updateSettings({ activeCenterId: saved.id });
+    return saved;
+  }, [refreshCenters, updateSettings]);
+
+  const deleteCenter = useCallback(async (id) => {
+    await api(`/centers/${id}`, { method: 'DELETE' });
+    await refreshCenters();
+  }, [refreshCenters]);
 
   const refreshHealth = useCallback(async () => {
     const start = performance.now();
     try {
-      const res = await fetch(`${API_URL}/health`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setHealth({
-        ...data,
-        status: 'online',
-        latencyMs: Math.round(performance.now() - start),
-      });
+      const data = await api('/health');
+      setHealth({ ...data, status: 'online', latencyMs: Math.round(performance.now() - start) });
     } catch {
-      setHealth((prev) => ({
-        ...prev,
-        status: 'offline',
-        latencyMs: null,
-      }));
+      setHealth((prev) => ({ ...prev, status: 'offline', latencyMs: null }));
     }
   }, []);
 
-  const refreshTemplates = useCallback(async () => {
-    setTemplatesLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/templates/`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setTemplates(Array.isArray(data) ? data : []);
-    } catch {
-      setTemplates([]);
-    } finally {
-      setTemplatesLoading(false);
-    }
-  }, []);
+  /** Loads one list and drops the answer if another center was opened meanwhile. */
+  const refresh = useCallback(async (name) => {
+    if (!centerId) return;
+    const list = await centerApi(`/${name}`).catch(() => null);
+    if (list) setCenterData((prev) => (prev.id === centerId ? { ...prev, [name]: list } : prev));
+  }, [centerApi, centerId]);
 
-  const refreshReports = useCallback(async () => {
-    setReportsLoading(true);
-    try {
-      const res = await fetch(`${API_URL}/reports`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      setReports(Array.isArray(data) ? data : []);
-    } catch {
-      setReports([]);
-    } finally {
-      setReportsLoading(false);
-    }
-  }, []);
-
-  const refreshAll = useCallback(async () => {
-    await Promise.all([refreshHealth(), refreshTemplates(), refreshReports()]);
-  }, [refreshHealth, refreshTemplates, refreshReports]);
+  const refreshReports = useCallback(() => refresh('reports'), [refresh]);
+  const refreshTemplates = useCallback(() => refresh('templates'), [refresh]);
+  const refreshFormats = useCallback(() => refresh('formats'), [refresh]);
 
   useEffect(() => {
-    refreshAll();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refreshCenters();
+    refreshHealth();
     const timer = setInterval(refreshHealth, 30000);
     return () => clearInterval(timer);
-  }, [refreshAll, refreshHealth]);
+  }, [refreshCenters, refreshHealth]);
 
+  useEffect(() => {
+    if (!centerId) return undefined;
+    let current = true;
+    const load = (name) => centerApi(`/${name}`).catch(() => []);
+    Promise.all([load('reports'), load('templates'), load('formats')]).then(([reports, templates, formats]) => {
+      if (current) setCenterData({ id: centerId, reports, templates, formats });
+    });
+    return () => { current = false; };
+  }, [centerApi, centerId]);
+
+  const isLoaded = centerData.id === centerId;
+  const value = useMemo(() => ({
+    user,
+    logout,
+    health,
+    reports: isLoaded ? centerData.reports : [],
+    templates: isLoaded ? centerData.templates : [],
+    formats: isLoaded ? centerData.formats : [],
+    templatesLoading: !isLoaded,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    settings,
+    updateSettings,
+    centers: centers || [],
+    activeCenter,
+    isAdmin: activeCenter?.role === 'admin',
+    canSign: ['admin', 'doctor'].includes(activeCenter?.role),
+    saveCenter,
+    deleteCenter,
+    pendingDraft,
+    setPendingDraft,
+    centerApi,
+    centerBlob,
+    refreshHealth,
+    refreshTemplates,
+    refreshReports,
+    refreshFormats,
+  }), [user, logout, health, isLoaded, centerData, mobileMenuOpen, settings, updateSettings, centers, activeCenter,
+    saveCenter, deleteCenter, pendingDraft, centerApi, centerBlob, refreshHealth, refreshTemplates, refreshReports, refreshFormats]);
+
+  if (!centers) {
+    return (
+      <CenteredCard title={centersError ? 'Could not load' : 'Loading…'} text={centersError || 'Opening your workspace.'}>
+        {centersError && <button type="button" className="btn btn-primary" onClick={refreshCenters}>Try again</button>}
+      </CenteredCard>
+    );
+  }
+  if (centers.length === 0) {
+    return <FirstCenter user={user} onCreate={saveCenter} onRetry={refreshCenters} logout={logout} />;
+  }
   return (
-    <AppContext.Provider
-      value={{
-        health,
-        templates,
-        templatesLoading,
-        reports,
-        reportsLoading,
-        mobileMenuOpen,
-        setMobileMenuOpen,
-        settings,
-        updateSettings,
-        centers,
-        activeCenter,
-        saveCenter,
-        deleteCenter,
-        pendingDraft,
-        setPendingDraft,
-        refreshHealth,
-        refreshTemplates,
-        refreshReports,
-        refreshAll,
-      }}
-    >
-      {children}
+    <AppContext.Provider value={value}>
+      {/* A new key clears every page, so one center's patient never stays on screen in another */}
+      <React.Fragment key={centerId}>{children}</React.Fragment>
     </AppContext.Provider>
   );
 }
